@@ -1,6 +1,7 @@
 "use server";
 
 import { readFile } from "fs/promises";
+import { arquivarAnexoNaPasta } from "@/lib/pastas";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -187,6 +188,14 @@ export async function criarAtualizacaoCliente(formData: FormData) {
       ...gerado,
     },
   });
+  await arquivarAnexoNaPasta(
+    vinculo.processoId
+      ? { tipo: "processo", id: vinculo.processoId }
+      : { tipo: "administrativo", id: vinculo.processoAdministrativoId! },
+    "Atualizações ao cliente",
+    dadosArquivo.caminho,
+    dadosArquivo.nome
+  );
 
   revalidatePath(caminhoProcesso(vinculo));
   redirect(caminhoRevisao(vinculo, atualizacao.id));

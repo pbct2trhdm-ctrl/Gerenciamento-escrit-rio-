@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { tentarGarantirPasta } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { TODOS_TRIBUNAIS } from "@/lib/tribunais";
@@ -114,6 +115,7 @@ export async function criarProcesso(formData: FormData) {
 
   revalidatePath("/processos");
   revalidatePath(`/clientes/${clienteId}`);
+  await tentarGarantirPasta({ tipo: "processo", id: processo.id });
   redirect(`/processos/${processo.id}`);
 }
 
@@ -149,6 +151,7 @@ export async function atualizarProcesso(id: string, formData: FormData) {
   revalidatePath(`/clientes/${clienteId}`);
   revalidatePath("/prazos");
   revalidatePath("/");
+  await tentarGarantirPasta({ tipo: "processo", id });
   redirect(`/processos/${id}`);
 }
 

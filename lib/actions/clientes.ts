@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { tentarGarantirPasta } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
@@ -28,6 +29,7 @@ export async function criarCliente(formData: FormData) {
     },
   });
 
+  await tentarGarantirPasta({ tipo: "cliente", id: cliente.id });
   revalidatePath("/clientes");
   redirect(`/clientes/${cliente.id}`);
 }
@@ -52,6 +54,8 @@ export async function atualizarCliente(id: string, formData: FormData) {
     },
   });
 
+  // Nome alterado: renomeia a pasta (as dos processos vão junto).
+  await tentarGarantirPasta({ tipo: "cliente", id });
   revalidatePath("/clientes");
   revalidatePath(`/clientes/${id}`);
   redirect(`/clientes/${id}`);

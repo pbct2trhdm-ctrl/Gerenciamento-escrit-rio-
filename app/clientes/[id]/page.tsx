@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SecaoDocumentos } from "@/components/secao-documentos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
@@ -120,6 +121,10 @@ export default async function ClienteDetalhePage({
           ))}
         </ul>
       )}
+
+      <div className="mt-10">
+        <SecaoDocumentos alvo={{ tipo: "cliente", id: cliente.id }} />
+      </div>
     </div>
   );
 }

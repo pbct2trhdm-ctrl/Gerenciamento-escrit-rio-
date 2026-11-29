@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { arquivarAnexoNaPasta, subpastaDoAndamento } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { calcularDataFinal, type TipoContagem } from "@/lib/prazos";
@@ -92,6 +93,15 @@ export async function criarAndamento(formData: FormData) {
       recursoAdministrativoId,
     },
   });
+
+  if (dadosArquivo) {
+    await arquivarAnexoNaPasta(
+      processoId ? { tipo: "processo", id: processoId } : { tipo: "administrativo", id: processoAdministrativoId! },
+      subpastaDoAndamento(tipo),
+      dadosArquivo.caminho,
+      dadosArquivo.nome
+    );
+  }
 
   if (recursoId && tipo === "REMESSA_2_GRAU") {
     await prisma.recurso.update({

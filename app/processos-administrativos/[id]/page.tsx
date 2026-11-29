@@ -19,6 +19,7 @@ import { Badge } from "@/components/badge";
 import { EmptyState } from "@/components/empty-state";
 import { LinkVoltar } from "@/components/link-voltar";
 import { SecaoAtualizacoesCliente } from "@/components/secao-atualizacoes-cliente";
+import { SecaoDocumentos } from "@/components/secao-documentos";
 import {
   classeBotaoPrimario,
   classeBotaoSecundario,
@@ -146,6 +147,10 @@ export default async function ProcessoAdministrativoDetalhePage({
             <p className="whitespace-pre-wrap">{processo.observacoes}</p>
           </div>
         )}
+      </div>
+
+      <div className="mt-10">
+        <SecaoDocumentos alvo={{ tipo: "administrativo", id: processo.id }} />
       </div>
 
       <SecaoAtualizacoesCliente

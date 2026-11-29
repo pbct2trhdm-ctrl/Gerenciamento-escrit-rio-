@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { arquivarAnexoNaPasta } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { calcularAlvara } from "@/lib/alvara";
@@ -26,6 +27,30 @@ async function salvarAnexosEnviados(formData: FormData) {
     dados[`${prefixo}Tipo`] = salvo.tipo;
   }
   return dados;
+}
+
+/** Cópia do alvará e do comprovante de repasse na pasta do processo. */
+async function arquivarAnexosDoAlvara(
+  processoId: string,
+  anexos: {
+    arquivoAlvaraCaminho?: string | null;
+    arquivoAlvaraNome?: string | null;
+    comprovanteRepasseCaminho?: string | null;
+    comprovanteRepasseNome?: string | null;
+  }
+) {
+  const alvo = { tipo: "processo", id: processoId } as const;
+  if (anexos.arquivoAlvaraCaminho) {
+    await arquivarAnexoNaPasta(alvo, "Documentos do processo", anexos.arquivoAlvaraCaminho, `Alvará - ${anexos.arquivoAlvaraNome ?? "alvara.pdf"}`);
+  }
+  if (anexos.comprovanteRepasseCaminho) {
+    await arquivarAnexoNaPasta(
+      alvo,
+      "Documentos do processo",
+      anexos.comprovanteRepasseCaminho,
+      `Comprovante de repasse - ${anexos.comprovanteRepasseNome ?? "comprovante.pdf"}`
+    );
+  }
 }
 
 const STATUS = ["AGUARDANDO_REPASSE", "REPASSADO"] as const;
@@ -165,6 +190,7 @@ export async function criarAlvara(formData: FormData) {
     data: { processoId, ...dados, ...(await salvarAnexosEnviados(formData)) },
   });
   await sincronizarVinculos(alvara.id, textoOuNull(formData.get("parcelaQuitadaId")));
+  await arquivarAnexosDoAlvara(processoId, alvara);
 
   revalidatePath("/financeiro/alvaras");
   revalidatePath("/financeiro");
@@ -187,6 +213,7 @@ export async function atualizarAlvara(id: string, formData: FormData) {
     await removerAnexo(anterior.comprovanteRepasseCaminho);
   }
   await sincronizarVinculos(alvara.id, textoOuNull(formData.get("parcelaQuitadaId")));
+  await arquivarAnexosDoAlvara(alvara.processoId, anexosNovos);
 
   revalidatePath("/financeiro/alvaras");
   revalidatePath("/financeiro");

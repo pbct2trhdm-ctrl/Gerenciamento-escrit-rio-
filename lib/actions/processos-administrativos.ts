@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { tentarGarantirPasta } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -74,6 +75,7 @@ export async function criarProcessoAdministrativo(formData: FormData) {
   });
 
   revalidatePath("/processos-administrativos");
+  await tentarGarantirPasta({ tipo: "administrativo", id: processo.id });
   redirect(`/processos-administrativos/${processo.id}`);
 }
 
@@ -93,6 +95,7 @@ export async function atualizarProcessoAdministrativo(id: string, formData: Form
 
   revalidatePath("/processos-administrativos");
   revalidatePath(`/processos-administrativos/${id}`);
+  await tentarGarantirPasta({ tipo: "administrativo", id });
   redirect(`/processos-administrativos/${id}`);
 }
 
