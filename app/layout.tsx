@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Cinzel } from "next/font/google";
 import "./globals.css";
 import { Sidebar } from "@/components/sidebar";
-import { prisma } from "@/lib/prisma";
+import { resumirAvisos } from "@/lib/avisos";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -25,7 +25,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const publicacoesNaoLidas = await prisma.publicacao.count({ where: { lida: false } });
+  const avisos = await resumirAvisos();
 
   return (
     <html
@@ -33,7 +33,7 @@ export default async function RootLayout({
       className={`${inter.variable} ${cinzel.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col md:flex-row bg-fundo text-texto-principal font-sans">
-        <Sidebar publicacoesNaoLidas={publicacoesNaoLidas} />
+        <Sidebar avisosIniciais={avisos} />
         <main className="flex-1 min-w-0 px-4 pt-5 pb-24 md:p-8">{children}</main>
       </body>
     </html>

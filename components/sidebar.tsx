@@ -16,23 +16,47 @@ import {
   IconeAgenda,
 } from "@/components/icones";
 import { BuscaRapida } from "@/components/busca-rapida";
+import { SinoAvisos } from "@/components/sino-avisos";
+import type { ResumoAvisos } from "@/lib/avisos";
 import { useAbertura } from "@/lib/use-abertura";
 
-const itens = [
-  { href: "/", label: "Resumo", Icone: IconeDashboard },
-  { href: "/clientes", label: "Clientes", Icone: IconeClientes },
-  { href: "/processos", label: "Processos", Icone: IconeProcessos },
+const secoes = [
   {
-    href: "/processos-administrativos",
-    label: "Processos Administrativos",
-    Icone: IconeProcessosAdministrativos,
+    titulo: "Principal",
+    itens: [
+      { href: "/", label: "Resumo", Icone: IconeDashboard },
+      { href: "/agenda", label: "Agenda", Icone: IconeAgenda },
+      { href: "/prazos", label: "Prazos", Icone: IconePrazos },
+      { href: "/publicacoes", label: "Publicações", Icone: IconePublicacoes },
+      { href: "/processos", label: "Processos", Icone: IconeProcessos },
+      {
+        href: "/processos-administrativos",
+        label: "Processos Administrativos",
+        Icone: IconeProcessosAdministrativos,
+      },
+      { href: "/clientes", label: "Clientes", Icone: IconeClientes },
+    ],
   },
-  { href: "/agenda", label: "Agenda", Icone: IconeAgenda },
-  { href: "/prazos", label: "Prazos", Icone: IconePrazos },
-  { href: "/publicacoes", label: "Publicações", Icone: IconePublicacoes },
-  { href: "/financeiro", label: "Financeiro", Icone: IconeFinanceiro },
-  { href: "/configuracoes", label: "Configurações", Icone: IconeConfiguracoes },
+  {
+    titulo: "Escritório",
+    itens: [
+      { href: "/financeiro", label: "Financeiro", Icone: IconeFinanceiro },
+      { href: "/configuracoes", label: "Configurações", Icone: IconeConfiguracoes },
+    ],
+  },
 ];
+const itens = secoes.flatMap((secao) => secao.itens);
+
+type Contador = { total: number; tom: "critico" | "neutro" };
+
+/** Números ao lado dos itens do menu: prazos de hoje/atrasados, agenda de hoje, publicações novas. */
+function contadoresDe(avisos: ResumoAvisos): Record<string, Contador> {
+  return {
+    "/prazos": { total: avisos.prazosUrgentes, tom: "critico" },
+    "/agenda": { total: avisos.agendaHoje, tom: "neutro" },
+    "/publicacoes": { total: avisos.publicacoesNovas, tom: "neutro" },
+  };
+}
 
 /** Atalhos da barra inferior no celular. */
 const itensInferiores = [
@@ -47,15 +71,17 @@ function estaAtivo(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
-function ContadorPublicacoes({ total, claro = false }: { total: number; claro?: boolean }) {
-  if (total <= 0) return null;
+function Contador({ contador, claro = false }: { contador?: Contador; claro?: boolean }) {
+  if (!contador || contador.total <= 0) return null;
+  const cor =
+    contador.tom === "critico"
+      ? "bg-critico text-white"
+      : claro
+        ? "bg-accent text-white"
+        : "bg-white text-base-escura";
   return (
-    <span
-      className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold min-w-[1.25rem] text-center ${
-        claro ? "bg-accent text-white" : "bg-white text-base-escura"
-      }`}
-    >
-      {total}
+    <span className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums ${cor}`}>
+      {contador.total}
     </span>
   );
 }
@@ -64,56 +90,64 @@ function ContadorPublicacoes({ total, claro = false }: { total: number; claro?: 
  * Lista do menu com um destaque que desliza até o item da tela atual
  * (em vez de pular de um item para outro).
  */
-function ListaMenu({ pathname, publicacoesNaoLidas }: { pathname: string; publicacoesNaoLidas: number }) {
-  const lista = useRef<HTMLUListElement>(null);
+function ListaMenu({ pathname, contadores }: { pathname: string; contadores: Record<string, Contador> }) {
+  const lista = useRef<HTMLDivElement>(null);
   const [indicador, setIndicador] = useState<{ top: number; height: number } | null>(null);
-  const indiceAtivo = itens.findIndex((item) => estaAtivo(pathname, item.href));
+  const hrefAtivo = itens.find((item) => estaAtivo(pathname, item.href))?.href;
 
   useLayoutEffect(() => {
     function medir() {
-      const item = lista.current?.children[indiceAtivo + 1] as HTMLElement | undefined;
-      const link = item?.firstElementChild as HTMLElement | null | undefined;
-      setIndicador(item && link ? { top: item.offsetTop + link.offsetTop, height: link.offsetHeight } : null);
+      const link = lista.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+      const base = lista.current?.getBoundingClientRect();
+      if (!link || !base) return setIndicador(null);
+      const r = link.getBoundingClientRect();
+      setIndicador({ top: r.top - base.top + lista.current!.scrollTop, height: r.height });
     }
     medir();
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
-  }, [indiceAtivo]);
+  }, [hrefAtivo]);
 
   return (
-    <ul ref={lista} className="relative flex-1 py-4">
-      {/* Destaque deslizante (primeiro filho; os itens vêm depois) */}
-      <li
+    <div ref={lista} className="relative flex-1 py-3">
+      {/* Destaque que desliza até o item da tela atual */}
+      <span
         aria-hidden="true"
-        className="indicador-menu pointer-events-none absolute inset-x-3 rounded-lg bg-white/12 shadow-[inset_3px_0_0_white] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+        className="indicador-menu pointer-events-none absolute inset-x-3 top-0 rounded-lg bg-white/12 shadow-[inset_3px_0_0_white] transition-[transform,height,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
         style={{
           transform: `translateY(${indicador?.top ?? 0}px)`,
           height: indicador?.height ?? 0,
           opacity: indicador ? 1 : 0,
-          top: 0,
         }}
       />
-      {itens.map((item) => {
-        const ativo = estaAtivo(pathname, item.href);
-        return (
-          <li key={item.href} className="relative">
-            <Link
-              href={item.href}
-              aria-current={ativo ? "page" : undefined}
-              className={`group mx-3 mb-1 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-[color,background-color] duration-200 focus-visible:outline-white ${
-                ativo ? "font-semibold text-white" : "font-medium text-white/60 hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <span className={`transition-transform duration-200 ${ativo ? "" : "group-hover:translate-x-0.5 group-hover:scale-110"}`}>
-                <item.Icone />
-              </span>
-              <span className="flex-1 transition-transform duration-200 group-hover:translate-x-0.5">{item.label}</span>
-              {item.href === "/publicacoes" && <ContadorPublicacoes total={publicacoesNaoLidas} />}
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+      {secoes.map((secao) => (
+        <div key={secao.titulo} className="mb-2">
+          <p className="px-6 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/40">{secao.titulo}</p>
+          <ul>
+            {secao.itens.map((item) => {
+              const ativo = item.href === hrefAtivo;
+              return (
+                <li key={item.href} className="relative">
+                  <Link
+                    href={item.href}
+                    aria-current={ativo ? "page" : undefined}
+                    className={`group mx-3 mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-[color,background-color] duration-200 focus-visible:outline-white ${
+                      ativo ? "font-semibold text-white" : "font-medium text-white/60 hover:bg-white/5 hover:text-white"
+                    }`}
+                  >
+                    <span className={`transition-transform duration-200 ${ativo ? "" : "group-hover:translate-x-0.5 group-hover:scale-110"}`}>
+                      <item.Icone />
+                    </span>
+                    <span className="flex-1 transition-transform duration-200 group-hover:translate-x-0.5">{item.label}</span>
+                    <Contador contador={contadores[item.href]} />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -123,8 +157,27 @@ function ListaMenu({ pathname, publicacoesNaoLidas }: { pathname: string; public
  * escritório sempre visíveis, botão ☰ que abre o menu completo por cima do
  * conteúdo e barra inferior com os atalhos mais usados.
  */
-export function Sidebar({ publicacoesNaoLidas = 0 }: { publicacoesNaoLidas?: number }) {
+export function Sidebar({ avisosIniciais }: { avisosIniciais: ResumoAvisos }) {
   const pathname = usePathname();
+  const [avisos, setAvisos] = useState(avisosIniciais);
+  const contadores = contadoresDe(avisos);
+
+  // Relê contadores e avisos a cada troca de tela e a cada 5 minutos
+  // (o menu não é redesenhado pelo servidor ao navegar).
+  useEffect(() => {
+    let ativo = true;
+    const atualizar = () =>
+      fetch("/api/avisos", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((dados: ResumoAvisos | null) => ativo && dados && setAvisos(dados))
+        .catch(() => {});
+    atualizar();
+    const intervalo = setInterval(atualizar, 5 * 60 * 1000);
+    return () => {
+      ativo = false;
+      clearInterval(intervalo);
+    };
+  }, [pathname]);
   const [menuAberto, setMenuAberto] = useState(false);
   const gaveta = useAbertura(menuAberto, 220);
   const [rotaDoMenu, setRotaDoMenu] = useState(pathname);
@@ -165,10 +218,13 @@ export function Sidebar({ publicacoesNaoLidas = 0 }: { publicacoesNaoLidas?: num
             className="h-auto w-44"
           />
         </Link>
-        <div className="px-3 pt-4">
-          <BuscaRapida id="busca-menu" />
+        <div className="flex items-center gap-1.5 px-3 pt-4">
+          <div className="min-w-0 flex-1">
+            <BuscaRapida id="busca-menu" />
+          </div>
+          <SinoAvisos avisos={avisos.avisos} claro />
         </div>
-        <ListaMenu pathname={pathname} publicacoesNaoLidas={publicacoesNaoLidas} />
+        <ListaMenu pathname={pathname} contadores={contadores} />
       </nav>
 
       {/* Celular: barra superior com logo e nome do escritório */}
@@ -184,6 +240,7 @@ export function Sidebar({ publicacoesNaoLidas = 0 }: { publicacoesNaoLidas?: num
             className="h-auto w-36 min-w-0"
           />
         </Link>
+        <SinoAvisos avisos={avisos.avisos} claro />
         <button
           type="button"
           onClick={() => setMenuAberto(true)}
@@ -234,7 +291,7 @@ export function Sidebar({ publicacoesNaoLidas = 0 }: { publicacoesNaoLidas?: num
             <div className="px-3 pt-4">
               <BuscaRapida id="busca-celular" aoNavegar={() => setMenuAberto(false)} />
             </div>
-            <ListaMenu pathname={pathname} publicacoesNaoLidas={publicacoesNaoLidas} />
+            <ListaMenu pathname={pathname} contadores={contadores} />
           </nav>
         </div>
       )}
@@ -257,9 +314,9 @@ export function Sidebar({ publicacoesNaoLidas = 0 }: { publicacoesNaoLidas?: num
             >
               <item.Icone />
               {item.label}
-              {item.href === "/publicacoes" && publicacoesNaoLidas > 0 && (
+              {(contadores[item.href]?.total ?? 0) > 0 && (
                 <span className="absolute right-[calc(50%-1.4rem)] top-1">
-                  <ContadorPublicacoes total={publicacoesNaoLidas} claro />
+                  <Contador contador={contadores[item.href]} claro />
                 </span>
               )}
             </Link>

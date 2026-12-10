@@ -11,6 +11,14 @@ import { ItemAgendaCartao, SeloTipoAgenda, horarioItem } from "@/components/item
 import { BotaoConfirmarPrazo } from "@/components/prazo-a-conferir";
 import { diaDeIso, hojeIso, isoDeDia, itensDaAgenda, somarDias } from "@/lib/agenda";
 import { EmptyState } from "@/components/empty-state";
+import {
+  CartaoDestaque,
+  GraficoSemana,
+  PainelStatus,
+  type CartaoNumero,
+  type DiaSemana,
+  type StatusDjen,
+} from "@/components/destaques-resumo";
 import { classeTituloPagina } from "@/lib/estilos";
 
 const FILTROS = ["hoje", "semana", "conferir", "todos"] as const;
@@ -31,6 +39,7 @@ const DATA_EXTENSO = new Intl.DateTimeFormat("pt-BR", {
   timeZone: FUSO,
 });
 const DIA_CURTO = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit", timeZone: "UTC" });
+const DIA_SEMANA_CURTO = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
 const HORA = new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: FUSO });
 
 function saudacao(agora: Date): string {
@@ -63,8 +72,28 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const hoje = diaDeIso(hojeIso(agora))!;
   const inicioMes = primeiroDiaMes(hojeComoData(agora));
 
-  const [prazosPendentes, publicacoesNovas, totalPublicacoesNovas, publicacoesPrazoADefinir, agenda, parcelasPendentes, alvarasAguardando] =
-    await Promise.all([
+  // Semana de segunda a domingo que contém hoje (gráfico "Prazos na semana").
+  const segunda = somarDias(hoje, -((hoje.getUTCDay() + 6) % 7));
+  const inicioMesUtc = hojeComoData(agora);
+  inicioMesUtc.setUTCDate(1);
+  const inicioProximoMes = new Date(Date.UTC(inicioMesUtc.getUTCFullYear(), inicioMesUtc.getUTCMonth() + 1, 1));
+
+  const [
+    prazosPendentes,
+    publicacoesNovas,
+    totalPublicacoesNovas,
+    publicacoesPrazoADefinir,
+    agenda,
+    parcelasPendentes,
+    alvarasAguardando,
+    processosAtivos,
+    andamentosRecentes,
+    clientesAtivos,
+    clientesNovos,
+    cumpridosNoMes,
+    cumpridosNaSemana,
+    configuracaoDjen,
+  ] = await Promise.all([
       prisma.prazo.findMany({
         where: { status: "PENDENTE" },
         orderBy: { dataFinal: "asc" },
@@ -85,6 +114,18 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
       itensDaAgenda(hoje, somarDias(hoje, 8)),
       prisma.parcela.findMany({ where: { status: "PENDENTE" }, select: { valor: true, vencimento: true, status: true } }),
       prisma.alvara.findMany({ where: { status: "AGUARDANDO_REPASSE" }, select: { valorRepassado: true } }),
+      prisma.processo.count({ where: { status: "ATIVO" } }),
+      prisma.andamento.count({ where: { data: { gte: somarDias(hoje, -7) } } }),
+      prisma.cliente.count({ where: { processos: { some: { status: { in: ["ATIVO", "SUSPENSO"] } } } } }),
+      prisma.cliente.count({ where: { criadoEm: { gte: inicioMesUtc } } }),
+      prisma.prazo.count({
+        where: { status: "CUMPRIDO", dataFinal: { gte: inicioMesUtc, lt: inicioProximoMes } },
+      }),
+      prisma.prazo.findMany({
+        where: { status: "CUMPRIDO", tipo: { not: "AUDIENCIA" }, dataFinal: { gte: segunda, lt: somarDias(segunda, 7) } },
+        select: { dataFinal: true },
+      }),
+      prisma.configuracaoPublicacoes.findUnique({ where: { id: 1 } }),
     ]);
 
   const prazos = prazosPendentes.map((prazo) => {
@@ -115,56 +156,80 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const soma = (lista: { valor: number }[]) => lista.reduce((t, p) => t + p.valor, 0);
   const totalRepassar = alvarasAguardando.reduce((t, a) => t + a.valorRepassado, 0);
 
-  const indicadores = [
+  const vencendoAteAmanha = prazos.filter((p) => p.dias <= 1).length;
+  const cartoes: CartaoNumero[] = [
     {
-      chave: "hoje",
-      rotulo: prazos.some((p) => p.dias < 0) ? "prazos hoje ou atrasados" : "prazos vencem hoje",
-      total: prazos.filter((p) => p.dias <= 0).length,
-      cor: "text-critico",
-      href: "/?filtro=hoje",
+      titulo: "Prazos abertos",
+      contexto: vencendoAteAmanha ? `${vencendoAteAmanha} vencendo até amanhã` : "Nenhum vence até amanhã",
+      total: prazos.length,
+      href: "/?filtro=todos",
+      fundo: "bg-atencao-fundo",
     },
     {
-      chave: "semana",
-      rotulo: "prazos em 7 dias",
-      total: prazos.filter((p) => p.dias >= 1 && p.dias <= 7).length,
-      cor: "text-atencao",
-      href: "/?filtro=semana",
+      titulo: "Processos ativos",
+      contexto: `${andamentosRecentes} ${andamentosRecentes === 1 ? "andamento" : "andamentos"} nos últimos 7 dias`,
+      total: processosAtivos,
+      href: "/processos?status=ATIVO",
+      fundo: "bg-reuniao-fundo",
     },
-    { chave: "agenda", rotulo: "na agenda hoje", total: agendaHoje.length, cor: "text-reuniao", href: "/agenda" },
-    { chave: "conferir", rotulo: "a conferir", total: aConferir.length, cor: "text-texto-principal", href: "/?filtro=conferir" },
-    { chave: "publicacoes", rotulo: "publicações novas", total: totalPublicacoesNovas, cor: "text-accent", href: "/publicacoes" },
+    {
+      titulo: "Clientes ativos",
+      contexto: clientesNovos ? `${clientesNovos} ${clientesNovos === 1 ? "novo" : "novos"} este mês` : "Com processo em andamento",
+      total: clientesAtivos,
+      href: "/clientes",
+      fundo: "bg-slate-200/60",
+    },
   ];
+
+  const urgencias = prazos.filter((p) => p.dias <= 0).length + publicacoesPrazoADefinir.length;
+  const djen: StatusDjen = !configuracaoDjen?.numeroOab
+    ? { situacao: "nao_configurado" }
+    : configuracaoDjen.ultimoErro && configuracaoDjen.ultimoErroEm
+      ? {
+          situacao: "erro",
+          quando: configuracaoDjen.ultimoErroEm.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: FUSO }),
+          mensagem: configuracaoDjen.ultimoErro,
+        }
+      : {
+          situacao: "ativo",
+          ultimaBusca: configuracaoDjen.ultimaExecucao
+            ? configuracaoDjen.ultimaExecucao.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: FUSO })
+            : null,
+        };
+
+  const diasDaSemana: DiaSemana[] = Array.from({ length: 7 }, (_, n) => {
+    const dia = somarDias(segunda, n);
+    const fim = somarDias(dia, 1);
+    return {
+      iso: isoDeDia(dia),
+      rotulo: DIA_SEMANA_CURTO.format(dia).replace(".", ""),
+      dia: dia.getUTCDate(),
+      pendentes: prazos.filter((p) => p.prazo.tipo !== "AUDIENCIA" && p.prazo.dataFinal >= dia && p.prazo.dataFinal < fim).length,
+      cumpridos: cumpridosNaSemana.filter((c) => c.dataFinal >= dia && c.dataFinal < fim).length,
+      ehHoje: dia.getTime() === hoje.getTime(),
+      passado: dia < hoje,
+    };
+  });
 
   return (
     <div className="max-w-6xl">
       <h1 className={classeTituloPagina}>{saudacao(agora)}!</h1>
       <p className="mb-6 text-texto-secundario first-letter:uppercase">{DATA_EXTENSO.format(agora)}</p>
 
-      <ul className="mb-6 grid grid-cols-5 gap-2 sm:gap-3">
-        {indicadores.map((item) => {
-          const ativo = item.chave === filtro;
-          return (
-            <li key={item.chave}>
-              <Link
-                href={ativo ? "/" : item.href}
-                aria-current={ativo ? "true" : undefined}
-                className={`flex h-full flex-col rounded-xl border bg-superficie px-2 py-2.5 shadow-xs transition-colors sm:px-4 sm:py-3 hover:border-accent/50 ${
-                  ativo ? "border-accent ring-1 ring-accent" : "border-slate-200"
-                }`}
-              >
-                <span
-                  className={`font-display text-2xl sm:text-3xl font-semibold leading-none tabular-nums ${
-                    item.total > 0 ? item.cor : "text-texto-secundario/50"
-                  }`}
-                >
-                  {item.total}
-                </span>
-                <span className="mt-1 text-[11px] leading-tight text-texto-secundario sm:mt-1.5 sm:text-sm">{item.rotulo}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="mb-6 grid gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:col-span-3">
+          {cartoes.map((cartao) => (
+            <CartaoDestaque key={cartao.titulo} cartao={cartao} />
+          ))}
+        </div>
+        <PainelStatus urgencias={urgencias} cumpridosNoMes={cumpridosNoMes} djen={djen} />
+      </div>
+
+      {!filtro && (
+        <div className="mb-6">
+          <GraficoSemana dias={diasDaSemana} />
+        </div>
+      )}
 
       {filtro ? (
         <ListaFiltrada filtro={filtro} prazos={prazos} />
