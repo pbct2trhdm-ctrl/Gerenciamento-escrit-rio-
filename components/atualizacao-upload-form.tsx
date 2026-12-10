@@ -29,7 +29,7 @@ export function AtualizacaoUploadForm({
           type="file"
           accept=".pdf,application/pdf"
           required
-          className={`${classeInput} file:mr-3 file:rounded-md file:border-0 file:bg-fundo file:px-3 file:py-1.5 file:text-sm file:font-medium`}
+          className={`${classeInput} file:mr-3 file:rounded-lg file:border-0 file:bg-fundo file:px-3 file:py-1.5 file:text-sm file:font-medium`}
         />
         <p className="mt-1 text-xs text-texto-secundario">
           O PDF baixado do PJe, eproc, Meu INSS etc. Até 22 MB e 600 páginas. Se os

@@ -124,7 +124,7 @@ export function PrazoForm({
 
       {ehAudiencia ? (
         <>
-          <div className="rounded-md border border-audiencia/30 bg-audiencia/10 px-3 py-2 text-sm text-audiencia">
+          <div className="rounded-lg border border-audiencia/30 bg-audiencia/10 px-3 py-2 text-sm text-audiencia">
             Audiência não tem contagem em dias — informe diretamente a data e
             o horário marcados.
           </div>
@@ -160,7 +160,7 @@ export function PrazoForm({
             </div>
           </div>
 
-          <div className="rounded-md bg-fundo border border-slate-200 px-3 py-2 text-sm">
+          <div className="rounded-lg bg-fundo border border-slate-200 px-3 py-2 text-sm">
             <span className="text-texto-secundario">Audiência marcada para: </span>
             <span className="font-semibold tabular-nums">
               {dataHoraAudiencia ? formatarDataHorario(dataHoraAudiencia) : "—"}
@@ -268,7 +268,7 @@ export function PrazoForm({
             </select>
           </div>
 
-          <div className="rounded-md bg-fundo border border-slate-200 px-3 py-2 text-sm">
+          <div className="rounded-lg bg-fundo border border-slate-200 px-3 py-2 text-sm">
             <span className="text-texto-secundario">Data final calculada: </span>
             <span className="font-semibold tabular-nums">
               {dataFinal ? formatarData(dataFinal) : "—"}

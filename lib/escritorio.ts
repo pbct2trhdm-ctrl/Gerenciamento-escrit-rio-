@@ -7,3 +7,7 @@ export const CNPJ_ESCRITORIO = "66.432.520/0001-81";
 export const ENDERECO_ESCRITORIO =
   "Tv. Timbó, 3286 — Marco — Belém/PA — CEP 66087-533";
 export const CONTATO_ESCRITORIO = "(91) 8100-9204 · pastana.adv@gmail.com";
+
+/** Advogado responsável — saudação do Resumo e identificação na barra superior. */
+export const NOME_ADVOGADO = "Igor Pastana Mota";
+export const OAB_ADVOGADO = "OAB/PA 17.390";

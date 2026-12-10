@@ -144,7 +144,7 @@ export function AlvaraForm({
         </div>
       )}
 
-      <fieldset className="rounded-md border border-slate-200 p-3 space-y-3">
+      <fieldset className="rounded-lg border border-slate-200 p-3 space-y-3">
         <legend className="font-display text-sm font-medium px-1 text-texto-principal">
           Valor recebido
         </legend>
@@ -158,7 +158,7 @@ export function AlvaraForm({
         </p>
       </fieldset>
 
-      <fieldset className="rounded-md border border-slate-200 p-3 space-y-3">
+      <fieldset className="rounded-lg border border-slate-200 p-3 space-y-3">
         <legend className="font-display text-sm font-medium px-1 text-texto-principal">
           Retido pelo escritório
         </legend>
@@ -265,7 +265,7 @@ export function AlvaraForm({
       </fieldset>
 
       <div
-        className={`rounded-md border p-3 text-sm ${
+        className={`rounded-lg border p-3 text-sm ${
           calculo.valorRepassado < 0
             ? "border-critico/30 bg-critico-fundo text-critico"
             : "border-tranquilo/30 bg-tranquilo-fundo text-tranquilo"
@@ -320,7 +320,7 @@ export function AlvaraForm({
         />
       </div>
 
-      <fieldset className="rounded-md border border-slate-200 p-3 space-y-3">
+      <fieldset className="rounded-lg border border-slate-200 p-3 space-y-3">
         <legend className="font-display text-sm font-medium px-1 text-texto-principal">Dados bancários de destino</legend>
         <div className="grid grid-cols-3 gap-3">
           <div>
@@ -382,7 +382,7 @@ export function AlvaraForm({
         </div>
       </fieldset>
 
-      <fieldset className="rounded-md border border-slate-200 p-3 space-y-3">
+      <fieldset className="rounded-lg border border-slate-200 p-3 space-y-3">
         <legend className="font-display text-sm font-medium px-1 text-texto-principal">
           Documentos (anexados ao final da prestação de contas)
         </legend>
@@ -401,7 +401,7 @@ export function AlvaraForm({
               name={campo}
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-              className={`${classeInput} file:mr-3 file:rounded-md file:border-0 file:bg-fundo file:px-3 file:py-1.5 file:text-sm file:font-medium`}
+              className={`${classeInput} file:mr-3 file:rounded-lg file:border-0 file:bg-fundo file:px-3 file:py-1.5 file:text-sm file:font-medium`}
             />
             <p className="mt-1 text-xs text-texto-secundario">
               {atual ? `Atual: ${atual} — envie outro para substituir.` : "PDF, JPG ou PNG."}

@@ -130,7 +130,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           .
         </div>
       ) : (
-        <ul className="mb-6 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-xs">
+        <ul className="mb-6 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-borda-suave bg-superficie shadow-xs">
           {itensDoDia.map((item) => (
             <ItemAgendaCartao key={`${item.origem}-${item.id}`} item={item} />
           ))}

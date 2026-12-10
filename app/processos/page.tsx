@@ -175,10 +175,10 @@ export default async function ProcessosPage({
           acaoLabel="Adicionar o primeiro processo"
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-superficie">
+        <div className="overflow-x-auto rounded-2xl border border-borda-suave bg-superficie">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 font-display text-left text-texto-principal">
+              <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wider text-texto-secundario">
                 <th className="px-4 py-3 font-medium">Número</th>
                 <th className="px-4 py-3 font-medium">Cliente</th>
                 <th className="hidden px-4 py-3 font-medium lg:table-cell">Área</th>

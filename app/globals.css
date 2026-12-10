@@ -2,9 +2,10 @@
 
 @theme inline {
   /* Cores base e superfícies */
-  /* Paleta da identidade visual Pastana Mota Advocacia (azul-marinho e grafite da logo) */
+  /* Paleta da identidade visual Pastana Mota Advocacia (azul-marinho e grafite da logo)
+     sobre um fundo claro em tom quente, com cartões brancos e pastéis. */
   --color-base-escura: #13303f;
-  --color-fundo: #f6f8f9;
+  --color-fundo: #f5f3ef;
   --color-superficie: #ffffff;
 
   /* Cor de destaque (azul-marinho da logo, em tom um pouco mais claro) */
@@ -13,8 +14,20 @@
 
   /* Tipografia e texto */
   --color-texto-principal: #13303f;
-  --color-texto-secundario: #5f6466;
-  --color-borda-suave: #e2e8f0;
+  --color-texto-secundario: #6b6e70;
+  --color-borda-suave: #e8e4de;
+
+  /* Cinzas em tom quente (substituem os cinzas azulados padrão do Tailwind) */
+  --color-slate-50: #faf9f7;
+  --color-slate-100: #f2efea;
+  --color-slate-200: #e8e4de;
+  --color-slate-300: #d9d4cc;
+
+  /* Cartões pastéis do Resumo e tom coral do gráfico da semana */
+  --color-pastel-pessego: #f6e6dc;
+  --color-pastel-azul: #dde7f5;
+  --color-pastel-areia: #ebe8e2;
+  --color-coral: #dc8a77;
 
   /* Cores semânticas de urgência e status, com tom de fundo suave para cada uma */
   --color-critico: #991b1b;
@@ -35,7 +48,7 @@
   --color-diligencia: #0f6b62;
   --color-diligencia-fundo: #eaf6f4;
 
-  --font-display: var(--font-cinzel), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-inter), Arial, Helvetica, sans-serif;
   --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
 }
 

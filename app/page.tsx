@@ -19,7 +19,7 @@ import {
   type DiaSemana,
   type StatusDjen,
 } from "@/components/destaques-resumo";
-import { classeTituloPagina } from "@/lib/estilos";
+import { NOME_ADVOGADO } from "@/lib/escritorio";
 
 const FILTROS = ["hoje", "semana", "conferir", "todos"] as const;
 type Filtro = (typeof FILTROS)[number];
@@ -47,11 +47,11 @@ function saudacao(agora: Date): string {
   return hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
 }
 
-const classePainel = "rounded-xl border border-slate-200 bg-superficie shadow-xs";
+const classePainel = "rounded-2xl border border-borda-suave bg-superficie shadow-xs";
 
 function TituloSecao({ children, acao }: { children: React.ReactNode; acao?: React.ReactNode }) {
   return (
-    <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-texto-secundario">
+    <div className="mb-3 flex items-center gap-3 text-base font-semibold tracking-tight text-texto-principal">
       <h2>{children}</h2>
       <span className="h-px flex-1 bg-slate-200" aria-hidden="true" />
       {acao}
@@ -163,21 +163,21 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
       contexto: vencendoAteAmanha ? `${vencendoAteAmanha} vencendo até amanhã` : "Nenhum vence até amanhã",
       total: prazos.length,
       href: "/?filtro=todos",
-      fundo: "bg-atencao-fundo",
+      fundo: "bg-pastel-pessego",
     },
     {
       titulo: "Processos ativos",
       contexto: `${andamentosRecentes} ${andamentosRecentes === 1 ? "andamento" : "andamentos"} nos últimos 7 dias`,
       total: processosAtivos,
       href: "/processos?status=ATIVO",
-      fundo: "bg-reuniao-fundo",
+      fundo: "bg-pastel-azul",
     },
     {
       titulo: "Clientes ativos",
       contexto: clientesNovos ? `${clientesNovos} ${clientesNovos === 1 ? "novo" : "novos"} este mês` : "Com processo em andamento",
       total: clientesAtivos,
       href: "/clientes",
-      fundo: "bg-slate-200/60",
+      fundo: "bg-pastel-areia",
     },
   ];
 
@@ -213,8 +213,13 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="max-w-6xl">
-      <h1 className={classeTituloPagina}>{saudacao(agora)}!</h1>
-      <p className="mb-6 text-texto-secundario first-letter:uppercase">{DATA_EXTENSO.format(agora)}</p>
+      <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.1rem]">
+        {saudacao(agora)}, {NOME_ADVOGADO.split(" ")[0]}
+      </h1>
+      <p className="mb-7 mt-1 text-texto-secundario">
+        <span className="first-letter:uppercase inline-block">{DATA_EXTENSO.format(agora)}</span>
+        <span className="hidden sm:inline"> · acompanhe prazos, publicações e a agenda do escritório.</span>
+      </p>
 
       <div className="mb-6 grid gap-3 lg:grid-cols-4">
         <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:col-span-3">
@@ -240,7 +245,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
             <section>
               <TituloSecao
                 acao={
-                  <Link href="/agenda" className="normal-case tracking-normal font-medium text-accent">
+                  <Link href="/agenda" className="text-sm font-medium tracking-normal text-accent">
                     Abrir agenda
                   </Link>
                 }
@@ -277,7 +282,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
             <section>
               <TituloSecao
                 acao={
-                  <Link href="/?filtro=todos" className="normal-case tracking-normal font-medium text-accent">
+                  <Link href="/?filtro=todos" className="text-sm font-medium tracking-normal text-accent">
                     Todos os prazos
                   </Link>
                 }
@@ -339,7 +344,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
             <section>
               <TituloSecao
                 acao={
-                  <Link href="/publicacoes" className="normal-case tracking-normal font-medium text-accent">
+                  <Link href="/publicacoes" className="text-sm font-medium tracking-normal text-accent">
                     Ver todas
                   </Link>
                 }
@@ -388,7 +393,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
               <section>
                 <TituloSecao
                   acao={
-                    <Link href="/?filtro=conferir" className="normal-case tracking-normal font-medium text-accent">
+                    <Link href="/?filtro=conferir" className="text-sm font-medium tracking-normal text-accent">
                       Ver todos
                     </Link>
                   }
@@ -414,7 +419,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
             <section>
               <TituloSecao
                 acao={
-                  <Link href="/financeiro" className="normal-case tracking-normal font-medium text-accent">
+                  <Link href="/financeiro" className="text-sm font-medium tracking-normal text-accent">
                     Financeiro
                   </Link>
                 }

@@ -29,7 +29,7 @@ export default async function BuscaPage({ searchParams }: { searchParams: Promis
       ) : resultados.length === 0 ? (
         <EmptyState mensagem={`Nada encontrado para "${q}".`} />
       ) : (
-        <ul className="rounded-xl border border-slate-200 bg-superficie divide-y divide-slate-100">
+        <ul className="rounded-2xl border border-borda-suave bg-superficie divide-y divide-slate-100">
           {resultados.map((r) => (
             <li key={r.href}>
               <Link href={r.href} className="flex items-start gap-3 px-4 py-3 hover:bg-fundo">

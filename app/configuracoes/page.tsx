@@ -98,7 +98,7 @@ export default async function ConfiguracoesPage({
             name="caminho"
             required
             defaultValue={configuracaoPastas?.caminho ?? sugerirRaiz()}
-            className="w-full rounded-md border border-slate-300 bg-superficie px-3 py-2 font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-accent"
+            className="w-full rounded-lg border border-slate-300 bg-superficie px-3 py-2 font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-accent"
           />
           <p className="text-xs text-texto-secundario">
             {configuracaoPastas?.caminho

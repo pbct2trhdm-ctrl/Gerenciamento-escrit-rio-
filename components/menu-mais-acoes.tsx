@@ -43,7 +43,7 @@ export function MenuMaisAcoes({ children }: { children: React.ReactNode }) {
       {montado && (
         <div
           id={idPainel}
-          className={`absolute right-0 z-30 mt-2 w-72 rounded-xl border border-slate-200 bg-superficie p-2 shadow-xl shadow-slate-900/10 ${
+          className={`absolute right-0 z-30 mt-2 w-72 rounded-2xl border border-borda-suave bg-superficie p-2 shadow-xl shadow-slate-900/10 ${
             fechando ? "animar-sumir" : "animar-surgir"
           }`}
         >

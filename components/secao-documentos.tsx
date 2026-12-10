@@ -107,7 +107,7 @@ export async function SecaoDocumentos({ alvo }: { alvo: AlvoPasta }) {
 
           <div className="grid gap-4 lg:grid-cols-2">
             {documentos.grupos.map((grupo) => (
-              <div key={grupo.pasta} className="min-w-0 rounded-xl border border-slate-200 bg-superficie shadow-xs">
+              <div key={grupo.pasta} className="min-w-0 rounded-2xl border border-borda-suave bg-superficie shadow-xs">
                 <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
                   <h3 className="text-sm font-semibold">
                     {grupo.pasta} <span className="font-normal text-texto-secundario">· {grupo.arquivos.length}</span>
@@ -134,7 +134,7 @@ export async function SecaoDocumentos({ alvo }: { alvo: AlvoPasta }) {
           {documentos.processos && documentos.processos.length > 0 && (
             <div>
               <h3 className="mb-2 text-sm font-semibold">Pastas dos processos</h3>
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-superficie shadow-xs">
+              <ul className="divide-y divide-slate-100 rounded-2xl border border-borda-suave bg-superficie shadow-xs">
                 {documentos.processos.map((p) => (
                   <li key={p.relativo} className="flex items-center gap-3 px-3 py-2 text-sm">
                     <span aria-hidden="true">📁</span>

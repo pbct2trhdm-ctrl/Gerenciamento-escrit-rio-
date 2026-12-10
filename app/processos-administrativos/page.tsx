@@ -81,7 +81,7 @@ export default async function ProcessosAdministrativosPage({
         </Link>
       </div>
 
-      <div className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-superficie p-1 mb-4">
+      <div className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-superficie p-1 mb-4">
         {segmentos.map((segmento) => {
           const ativo = segmento.valor === orgaoAtivo;
           return (
@@ -129,10 +129,10 @@ export default async function ProcessosAdministrativosPage({
           acaoLabel="Adicionar o primeiro processo administrativo"
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-superficie">
+        <div className="overflow-x-auto rounded-2xl border border-borda-suave bg-superficie">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-slate-200 font-display text-left text-texto-principal">
+              <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wider text-texto-secundario">
                 <th className="px-4 py-3 font-medium">Cliente</th>
                 <th className="px-4 py-3 font-medium">Órgão</th>
                 <th className="px-4 py-3 font-medium">Tipo</th>

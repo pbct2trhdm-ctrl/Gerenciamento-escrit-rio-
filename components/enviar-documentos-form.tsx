@@ -35,7 +35,7 @@ export function EnviarDocumentosForm({
         multiple
         required
         onChange={(e) => setQuantidade(e.target.files?.length ?? 0)}
-        className="w-full min-w-0 text-sm sm:w-auto sm:flex-1 file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-superficie file:px-3 file:py-1.5 file:text-sm file:text-texto-principal hover:file:bg-fundo"
+        className="w-full min-w-0 text-sm sm:w-auto sm:flex-1 file:mr-3 file:rounded-lg file:border file:border-slate-300 file:bg-superficie file:px-3 file:py-1.5 file:text-sm file:text-texto-principal hover:file:bg-fundo"
       />
       <label htmlFor="subpasta-documentos" className="sr-only">
         Pasta de destino

@@ -188,7 +188,7 @@ export function AndamentoForm({
           name="arquivo"
           type="file"
           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-          className={`${classeInput} file:mr-3 file:rounded-md file:border-0 file:bg-fundo file:px-3 file:py-1.5 file:text-sm file:font-medium`}
+          className={`${classeInput} file:mr-3 file:rounded-lg file:border-0 file:bg-fundo file:px-3 file:py-1.5 file:text-sm file:font-medium`}
         />
       </div>
 
@@ -209,7 +209,7 @@ export function AndamentoForm({
       )}
 
       {contexto === "judicial" && geraPrazo && (
-        <div className="rounded-md border border-slate-200 bg-fundo p-4 space-y-4">
+        <div className="rounded-lg border border-slate-200 bg-fundo p-4 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={classeLabel} htmlFor="prazoDataBase">

@@ -53,13 +53,13 @@ export function SinoAvisos({ avisos, claro = false }: { avisos: Aviso[]; claro?:
         aria-label={urgentes ? `Avisos: ${urgentes} pedem atenção` : "Avisos"}
         aria-expanded={aberto}
         aria-controls={id}
-        className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-md transition-colors ${
-          claro ? "text-white hover:bg-white/10 focus-visible:outline-white" : "text-texto-principal hover:bg-slate-100"
+        className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors ${
+          claro ? "text-white hover:bg-white/10 focus-visible:outline-white" : "border border-borda-suave bg-superficie text-texto-principal shadow-xs hover:bg-slate-50"
         } ${aberto ? (claro ? "bg-white/10" : "bg-slate-100") : ""}`}
       >
         <IconeSino className="h-5 w-5" />
         {urgentes > 0 && (
-          <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-critico px-1 text-[10px] font-bold leading-none text-white ring-2 ring-base-escura">
+          <span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-critico px-1 text-[10px] font-bold leading-none text-white ring-2 ring-superficie">
             {urgentes}
           </span>
         )}
@@ -69,7 +69,7 @@ export function SinoAvisos({ avisos, claro = false }: { avisos: Aviso[]; claro?:
           ref={caixa}
           id={id}
           style={{ top: posicao.top, left: posicao.left, transformOrigin: "top left" }}
-          className={`fixed z-[60] w-[min(22rem,calc(100vw-1rem))] overflow-hidden rounded-xl border border-slate-200 bg-superficie text-texto-principal shadow-xl shadow-slate-900/15 ${
+          className={`fixed z-[60] w-[min(22rem,calc(100vw-1rem))] overflow-hidden rounded-2xl border border-borda-suave bg-superficie text-texto-principal shadow-xl shadow-slate-900/15 ${
             painel.fechando ? "animar-sumir" : "animar-surgir"
           }`}
         >

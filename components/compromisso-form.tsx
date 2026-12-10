@@ -51,7 +51,7 @@ export function CompromissoForm({
     <form action={action} className="max-w-2xl space-y-5">
       <fieldset>
         <legend className={classeLabel}>Tipo</legend>
-        <div className="inline-flex gap-1 rounded-md border border-slate-300 bg-superficie p-1">
+        <div className="inline-flex gap-1 rounded-lg border border-slate-300 bg-superficie p-1">
           {(["REUNIAO", "DILIGENCIA"] as const).map((opcao) => (
             <label
               key={opcao}

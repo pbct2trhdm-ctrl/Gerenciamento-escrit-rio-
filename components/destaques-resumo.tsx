@@ -22,7 +22,7 @@ export function CartaoDestaque({ cartao }: { cartao: CartaoNumero }) {
   return (
     <Link
       href={cartao.href}
-      className={`group flex min-h-32 flex-col justify-between gap-3 rounded-2xl p-3 transition-shadow hover:shadow-md sm:min-h-44 sm:p-5 ${cartao.fundo}`}
+      className={`group flex min-h-32 flex-col justify-between gap-3 rounded-3xl p-3.5 transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-md sm:min-h-48 sm:p-6 ${cartao.fundo}`}
     >
       <span>
         <span className="block text-sm font-semibold leading-tight text-texto-principal sm:text-base">{cartao.titulo}</span>
@@ -59,7 +59,7 @@ export function PainelStatus({
     <div className="grid gap-3">
       <Link
         href="/?filtro=hoje"
-        className="group flex items-center gap-3 rounded-2xl bg-base-escura px-4 py-3.5 text-white shadow-lg shadow-base-escura/20"
+        className="group flex items-center gap-3 rounded-3xl bg-base-escura px-4 py-4 text-white shadow-lg shadow-base-escura/20"
       >
         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${urgencias ? "bg-critico" : "bg-white/15"}`} aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
@@ -78,7 +78,7 @@ export function PainelStatus({
 
       <Link
         href="/prazos?status=CUMPRIDO"
-        className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-superficie px-4 py-3.5 hover:border-accent/40"
+        className="flex items-center gap-3 rounded-3xl border border-borda-suave bg-superficie px-4 py-4 hover:border-accent/40"
       >
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-slate-200 text-tranquilo" aria-hidden="true">
           ✓
@@ -94,7 +94,7 @@ export function PainelStatus({
 
       <Link
         href={djen.situacao === "nao_configurado" ? "/configuracoes" : "/publicacoes"}
-        className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-base-escura to-accent px-4 py-3.5 text-white"
+        className="group relative flex min-h-28 flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-base-escura to-accent px-4 py-4 text-white"
       >
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider">
           <span
@@ -140,20 +140,20 @@ export function GraficoSemana({ dias }: { dias: DiaSemana[] }) {
   const maximo = Math.max(1, ...dias.map((d) => d.pendentes));
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-superficie p-4 shadow-xs sm:p-5" aria-labelledby="titulo-semana">
+    <section className="rounded-3xl border border-borda-suave bg-superficie p-5 shadow-xs sm:p-6" aria-labelledby="titulo-semana">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 id="titulo-semana" className="font-semibold">
+          <h2 id="titulo-semana" className="text-lg font-semibold tracking-tight">
             Prazos na semana
           </h2>
           <p className="text-sm text-texto-secundario">Vencimentos de segunda a domingo</p>
         </div>
-        <Link href="/?filtro=semana" className="rounded-full border border-slate-200 px-3 py-1 text-sm hover:border-accent/40">
+        <Link href="/?filtro=semana" className="rounded-full border border-borda-suave px-3.5 py-1.5 text-sm hover:border-accent/40">
           Ver lista →
         </Link>
       </div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-        <div className="rounded-xl border border-slate-200 bg-fundo px-4 py-3 sm:w-44">
+        <div className="rounded-2xl border border-borda-suave bg-slate-50 px-4 py-4 sm:w-48">
           <p className="font-display text-3xl font-semibold leading-none tabular-nums">{total}</p>
           <p className="mt-1 text-sm text-texto-secundario">{total === 1 ? "prazo nesta semana" : "prazos nesta semana"}</p>
           {cumpridos > 0 && (
@@ -165,11 +165,7 @@ export function GraficoSemana({ dias }: { dias: DiaSemana[] }) {
         <ol className="grid flex-1 grid-cols-7 items-end gap-1.5 sm:gap-3" aria-label="Prazos por dia">
           {dias.map((d) => {
             const altura = d.pendentes ? 28 + Math.round((d.pendentes / maximo) * 52) : 18;
-            const cor = !d.pendentes
-              ? "bg-slate-100"
-              : d.passado || d.ehHoje
-                ? "bg-critico/75"
-                : "bg-atencao/45";
+            const cor = !d.pendentes ? "bg-slate-100" : d.passado ? "bg-critico/70" : "bg-coral";
             return (
               <li key={d.iso}>
                 <Link
@@ -193,8 +189,8 @@ export function GraficoSemana({ dias }: { dias: DiaSemana[] }) {
                         : {}),
                     }}
                   />
-                  <span className={`text-xs ${d.ehHoje ? "font-semibold text-critico" : "text-texto-secundario"}`}>{d.rotulo}</span>
-                  <span className={`text-[11px] tabular-nums ${d.ehHoje ? "text-critico" : "text-texto-secundario/70"}`}>
+                  <span className={`text-xs ${d.ehHoje ? "font-semibold text-coral" : "text-texto-secundario"}`}>{d.rotulo}</span>
+                  <span className={`text-[11px] tabular-nums ${d.ehHoje ? "text-coral" : "text-texto-secundario/70"}`}>
                     {String(d.dia).padStart(2, "0")}
                   </span>
                 </Link>

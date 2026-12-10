@@ -361,7 +361,7 @@ export default async function ProcessoDetalhePage({
           {processo.compromissos.length === 0 ? (
             <EmptyState mensagem="Nenhuma reunião ou diligência agendada para este processo." />
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-superficie shadow-xs">
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-borda-suave bg-superficie shadow-xs">
               {processo.compromissos.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
                   <span className="w-36 shrink-0 tabular-nums text-texto-secundario">

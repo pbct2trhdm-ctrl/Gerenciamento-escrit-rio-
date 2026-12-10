@@ -162,7 +162,7 @@ export default async function PublicacoesPage({
             </form>
             <form action={buscarAudienciasNasPublicacoes} className="pt-2">
               <BotaoEnvio
-                className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-fundo"
+                className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-fundo"
                 textoAguardando="Procurando audiências…"
               >
                 Buscar audiências nas publicações já importadas
@@ -219,7 +219,7 @@ export default async function PublicacoesPage({
         </div>
       )}
 
-      <div className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-superficie p-1 mb-6">
+      <div className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-superficie p-1 mb-6">
         {segmentos.map((segmento) => {
           const ativo = segmento.valor === abaAtiva;
           const href = segmento.valor
