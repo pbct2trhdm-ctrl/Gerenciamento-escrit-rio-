@@ -99,8 +99,13 @@ export async function itensDaAgenda(de: Date, ate: Date): Promise<ItemAgenda[]> 
 
 /** Prazos (não audiências) pendentes que vencem no dia. */
 export async function prazosQueVencemNoDia(dia: Date) {
+  return prazosQueVencemEntre(dia, somarDias(dia, 1));
+}
+
+/** Prazos (não audiências) pendentes que vencem em [de, ate). */
+export async function prazosQueVencemEntre(de: Date, ate: Date) {
   return prisma.prazo.findMany({
-    where: { tipo: { not: "AUDIENCIA" }, status: "PENDENTE", dataFinal: { gte: dia, lt: somarDias(dia, 1) } },
+    where: { tipo: { not: "AUDIENCIA" }, status: "PENDENTE", dataFinal: { gte: de, lt: ate } },
     orderBy: { dataFinal: "asc" },
     include: { processo: { select: { id: true, numeroProcesso: true, cliente: { select: { nome: true } } } } },
   });

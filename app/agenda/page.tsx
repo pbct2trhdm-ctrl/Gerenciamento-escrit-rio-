@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { diaDeIso, hojeIso, isoDeDia, itensDaAgenda, prazosQueVencemNoDia, somarDias } from "@/lib/agenda";
+import { diaDeIso, hojeIso, isoDeDia, itensDaAgenda, prazosQueVencemEntre, prazosQueVencemNoDia, somarDias } from "@/lib/agenda";
+import { GradeSemana } from "@/components/grade-semana";
 import { tituloPrazo } from "@/lib/exibicao-prazo";
 import { ItemAgendaCartao, SeloTipoAgenda, horarioItem } from "@/components/item-agenda";
 import { classeBotaoPrimario, classeBotaoSecundario, classeInputAuto, classeTituloPagina } from "@/lib/estilos";
@@ -8,8 +9,15 @@ const DATA_TITULO = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "nu
 const DIA_SEMANA_CURTO = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
 const DIA_E_MES = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ data?: string }> }) {
-  const { data } = await searchParams;
+/** Hora local atual em decimal (ex.: 14,5), para a linha de "agora" na grade. */
+function horaAgora(): number {
+  const agora = new Date();
+  return agora.getHours() + agora.getMinutes() / 60;
+}
+
+export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ data?: string; visao?: string }> }) {
+  const { data, visao: visaoBruta } = await searchParams;
+  const semana = visaoBruta === "semana";
   const hoje = diaDeIso(hojeIso())!;
   const dia = diaDeIso(data) ?? hoje;
   const ehHoje = dia.getTime() === hoje.getTime();
@@ -19,10 +27,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const domingoSeguinte = somarDias(segunda, 7);
   const fimProximos = somarDias(dia, 15);
 
-  const [itensSemana, itensProximos, prazosDoDia] = await Promise.all([
+  const [itensSemana, itensProximos, prazosDoDia, prazosDaSemana] = await Promise.all([
     itensDaAgenda(segunda, domingoSeguinte),
     itensDaAgenda(somarDias(dia, 1), fimProximos),
     prazosQueVencemNoDia(dia),
+    semana ? prazosQueVencemEntre(segunda, domingoSeguinte) : Promise.resolve([]),
   ]);
   const itensDoDia = itensSemana.filter((i) => i.inicio >= dia && i.inicio < somarDias(dia, 1));
   const proximos = itensProximos.filter((i) => i.status !== "CANCELADO");
@@ -42,6 +51,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   }
 
   const iso = isoDeDia(dia);
+  const passo = semana ? 7 : 1;
+  const sufixo = semana ? "&visao=semana" : "";
 
   return (
     <div className="max-w-6xl">
@@ -57,20 +68,50 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </div>
       </div>
 
-      {/* Navegação entre dias */}
+      {/* Navegação entre dias/semanas e troca de visão */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Link href={`/agenda?data=${isoDeDia(somarDias(dia, -1))}`} className={classeBotaoSecundario} aria-label="Dia anterior">
+        <div className="inline-flex rounded-full border border-borda-suave bg-superficie p-1" role="tablist" aria-label="Visão">
+          {[
+            { chave: "dia", rotulo: "Dia", href: `/agenda?data=${iso}` },
+            { chave: "semana", rotulo: "Semana", href: `/agenda?data=${iso}&visao=semana` },
+          ].map((v) => {
+            const ativa = (v.chave === "semana") === semana;
+            return (
+              <Link
+                key={v.chave}
+                href={v.href}
+                role="tab"
+                aria-selected={ativa}
+                className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                  ativa ? "bg-base-escura text-white" : "text-texto-secundario hover:text-texto-principal"
+                }`}
+              >
+                {v.rotulo}
+              </Link>
+            );
+          })}
+        </div>
+        <Link
+          href={`/agenda?data=${isoDeDia(somarDias(dia, -passo))}${sufixo}`}
+          className={classeBotaoSecundario}
+          aria-label={semana ? "Semana anterior" : "Dia anterior"}
+        >
           ←
         </Link>
-        <Link href={`/agenda?data=${isoDeDia(somarDias(dia, 1))}`} className={classeBotaoSecundario} aria-label="Próximo dia">
+        <Link
+          href={`/agenda?data=${isoDeDia(somarDias(dia, passo))}${sufixo}`}
+          className={classeBotaoSecundario}
+          aria-label={semana ? "Próxima semana" : "Próximo dia"}
+        >
           →
         </Link>
         {!ehHoje && (
-          <Link href="/agenda" className={classeBotaoSecundario}>
+          <Link href={`/agenda${semana ? "?visao=semana" : ""}`} className={classeBotaoSecundario}>
             Hoje
           </Link>
         )}
         <form action="/agenda" className="ml-auto flex gap-2">
+          {semana && <input type="hidden" name="visao" value="semana" />}
           <label htmlFor="data-agenda" className="sr-only">
             Ir para a data
           </label>
@@ -81,6 +122,22 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </form>
       </div>
 
+      {semana && (
+        <>
+          <h2 className="mb-3 text-lg font-semibold tracking-tight">
+            Semana de {segunda.getUTCDate()}/{String(segunda.getUTCMonth() + 1).padStart(2, "0")} a{" "}
+            {somarDias(segunda, 6).getUTCDate()}/{String(somarDias(segunda, 6).getUTCMonth() + 1).padStart(2, "0")}
+          </h2>
+          <GradeSemana segunda={segunda} hoje={hoje} agora={horaAgora()} itens={itensSemana} prazos={prazosDaSemana} />
+          <p className="mt-3 text-xs text-texto-secundario">
+            Clique num compromisso para editar, ou no dia para ver os detalhes. Cores: reunião (azul), diligência (verde),
+            audiência (roxo); no topo de cada dia, os prazos que vencem.
+          </p>
+        </>
+      )}
+
+      {!semana && (
+      <>
       {/* Semana */}
       <ol className="mb-6 grid grid-cols-7 gap-1.5 sm:gap-2" aria-label="Semana">
         {diasDaSemana.map(({ dia: d, total }) => {
@@ -112,7 +169,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         })}
       </ol>
 
-      <h2 className="mb-3 font-display text-lg font-semibold first-letter:uppercase">
+      <h2 className="mb-3 text-lg font-semibold tracking-tight first-letter:uppercase">
         {ehHoje ? "Hoje, " : ""}
         {DATA_TITULO.format(dia)}
       </h2>
@@ -189,6 +246,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           </div>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

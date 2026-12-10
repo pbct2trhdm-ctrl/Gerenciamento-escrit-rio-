@@ -28,7 +28,7 @@ Acesse http://localhost:3000.
 - **Processo**: vinculado a um cliente, número (opcional), área, vara/tribunal, status, grau (1º grau, 2º grau/Turma Recursal ou tribunal superior — muda sozinho ao registrar a remessa de um recurso e volta ao 1º grau com o andamento "Baixa dos autos ao 1º grau" ou o botão de atalho na tela do processo), resumo.
 - **Prazo**: vinculado a um processo, tipo, data base, dias, tipo de contagem (dias úteis/corridos), data final (calculada automaticamente), status.
 
-O cálculo de dias úteis considera fins de semana e feriados nacionais brasileiros (fixos e móveis: Carnaval, Sexta-feira Santa, Corpus Christi) — ver `lib/prazos.ts`.
+O cálculo de dias úteis exclui fins de semana, feriados nacionais (fixos e móveis: Carnaval, Sexta-feira Santa, Corpus Christi), os feriados locais cadastrados em Configurações e a suspensão de 20/12 a 20/01 (CPC, art. 220; CLT, art. 775-A). Publicação no recesso (20/12 a 06/01, sem expediente) considera-se feita no 1º dia com expediente. Em dias corridos, vencimento em dia sem expediente prorroga para o próximo dia útil. Prazos calculados pela regra antiga aparecem em Prazos → "Recalcular prazos" para conferir e corrigir (só quando o vencimento correto é posterior) — ver `lib/prazos.ts` e `lib/recalculo-prazos.ts`.
 
 ## Telas
 
@@ -40,6 +40,9 @@ O cálculo de dias úteis considera fins de semana e feriados nacionais brasilei
 - **Clientes**: listagem com telefone (atalho para o WhatsApp em celulares), processos ativos e próximo prazo; busca/filtro, cadastro/edição, processos vinculados.
 - **Processos**: listagem com número em uma linha, coluna "Próximo prazo" e busca/filtros (status e grau à vista; área, tribunal, comarca/vara em "Mais filtros"). A ficha do processo mostra o próximo prazo em destaque e se divide em abas (Prazos, Andamentos, Atualizações, Recursos, Financeiro, Dados do processo); excluir fica no menu "⋯" e pede confirmação.
 - **Agenda**: reuniões e diligências do dia, junto com as audiências e os prazos que vencem no dia. Navegação por dia e pela semana (com quantos itens há em cada dia) e lista dos próximos 15 dias. Cada reunião/diligência tem assunto, horário de início e término, local, link da sala on-line (reunião), cliente e processo opcionais e observações; os botões "✓ Realizada" e "Cancelada" marcam a situação. O Dashboard mostra a "Agenda de hoje", a ficha do processo tem a aba "Reuniões e diligências", e no horário da rotina diária sai pelo WhatsApp o resumo da agenda do dia (uma vez por dia, só se houver algo agendado) — ver `lib/agenda.ts`.
+- **Agenda — visão Semana**: grade de segunda a domingo por horário, com reuniões (azul), diligências (verde) e audiências (roxo) em blocos — sobrepostos lado a lado —, linha da hora atual e, no topo de cada dia, os prazos que vencem.
+- **Cronograma do processo** (aba Cronograma): linha do tempo prevista a partir de um modelo (Cível, Juizado Especial, Trabalhista, Família, INSS) e da data de início; concluir etapas com a data real, ajustar a previsão (empurra as seguintes) e registrar a data prometida ao cliente; etapa atrasada faz as seguintes contarem a partir de hoje — ver `lib/cronograma.ts`.
+- **Andamentos pelo DataJud (CNJ)**: junto com a busca de publicações, cada processo ativo é consultado na API pública do DataJud (no máximo 1 vez a cada 20 h, até 40 por rodada); movimentações novas viram andamentos com selo "DataJud" (na 1ª consulta, só as dos últimos 30 dias). O índice do tribunal sai do número CNJ, com conferência do dígito verificador. Configurações → DataJud liga/desliga e guarda a chave pública; a aba Andamentos mostra a última consulta e tem "Consultar agora"; o sino e a página `/movimentacoes` mostram as novidades — ver `lib/datajud.ts`.
 - **Prazos**: listagem geral com filtros, cadastro/edição com cálculo automático da data final, ação rápida "marcar como cumprido".
 - **Financeiro**: honorários contratuais e parcelas, honorários de sucumbência, alvarás/repasses, despesas e obrigações societárias (pró-labore, DAS, INSS, CPP, retiradas de lucro). Ver detalhes abaixo.
 
@@ -127,3 +130,7 @@ Instala dependências, aplica as migrações, regenera o Prisma Client e, se o s
 - Multiusuário/autenticação
 
 O modelo de dados não possui campos de usuário/autenticação, mas foi desenhado para permitir adicionar isso depois sem reestruturação (basta incluir uma tabela de usuários e um `usuarioId` opcional nas entidades).
+
+## Créditos
+
+Partes adaptadas do [Rito](https://github.com/matheusmongarde/rito) (licença MIT) — ver `AVISOS-DE-TERCEIROS.md`.

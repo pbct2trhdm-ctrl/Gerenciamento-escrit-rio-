@@ -385,6 +385,7 @@ model Processo {
   publicacoes             Publicacao[]
   atualizacoesCliente     AtualizacaoCliente[]
   compromissos            Compromisso[]
+  etapasCronograma        EtapaCronograma[]
 }
 
 model Prazo {
@@ -820,4 +821,24 @@ model ConfiguracaoDatajud {
   ultimaExecucao DateTime?
   ultimoErro     String?
   atualizadoEm   DateTime  @updatedAt
+}
+
+/// Etapa do cronograma previsto do processo (lib/cronograma.ts). Cada etapa
+/// termina `duracaoDias` depois do fim da anterior (ou do início dela, se paralela).
+model EtapaCronograma {
+  id            String    @id @default(cuid())
+  processoId    String
+  processo      Processo  @relation(fields: [processoId], references: [id], onDelete: Cascade)
+  ordem         Int
+  nome          String
+  duracaoDias   Int
+  paralela      Boolean   @default(false)
+  /// Data prevista ajustada à mão (empurra as seguintes); sem ela, vale a calculada.
+  previstaFixada DateTime?
+  dataRealizada DateTime?
+  /// Data informada ao cliente para esta etapa.
+  dataPrometida DateTime?
+  criadoEm      DateTime  @default(now())
+
+  @@index([processoId, ordem])
 }

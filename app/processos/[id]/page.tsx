@@ -46,6 +46,7 @@ import { AbasProcesso, type AbaProcesso } from "@/components/abas-processo";
 import { MenuMaisAcoes } from "@/components/menu-mais-acoes";
 import { consultarDatajudAgora } from "@/lib/actions/datajud";
 import { SecaoDocumentos } from "@/components/secao-documentos";
+import { SecaoCronograma } from "@/components/secao-cronograma";
 import { tituloPrazo } from "@/lib/exibicao-prazo";
 import {
   classeBotaoPrimario,
@@ -59,7 +60,7 @@ import {
   classeTituloSecao,
 } from "@/lib/estilos";
 
-const ABAS = ["prazos", "agenda", "documentos", "andamentos", "atualizacoes", "recursos", "financeiro", "dados"] as const;
+const ABAS = ["prazos", "agenda", "cronograma", "documentos", "andamentos", "atualizacoes", "recursos", "financeiro", "dados"] as const;
 
 export default async function ProcessoDetalhePage({
   params,
@@ -114,6 +115,7 @@ export default async function ProcessoDetalhePage({
   const abas: AbaProcesso[] = [
     { chave: "prazos", rotulo: "Prazos", total: prazosPendentes.length },
     { chave: "agenda", rotulo: "Reuniões e diligências", total: processo.compromissos.length },
+    { chave: "cronograma", rotulo: "Cronograma" },
     { chave: "documentos", rotulo: "Documentos" },
     { chave: "andamentos", rotulo: "Andamentos", total: processo.andamentos.length },
     { chave: "atualizacoes", rotulo: "Atualizações", total: processo.atualizacoesCliente.length },
@@ -384,6 +386,15 @@ export default async function ProcessoDetalhePage({
             </ul>
           )}
         </>
+      )}
+
+      {aba === "cronograma" && (
+        <SecaoCronograma
+          processoId={processo.id}
+          area={processo.area}
+          jurisdicao={processo.jurisdicao}
+          inicioSugerido={processo.criadoEm}
+        />
       )}
 
       {aba === "documentos" && <SecaoDocumentos alvo={{ tipo: "processo", id: processo.id }} />}
