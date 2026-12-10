@@ -3,8 +3,10 @@
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { calcularDataFinal, type TipoContagem } from "@/lib/prazos";
+import { calcularDataFinal, type FeriadosExtras, type TipoContagem } from "@/lib/prazos";
+import { carregarFeriadosLocais } from "@/lib/feriados";
 import { removerPrazosDaParteContraria } from "@/lib/revisao-prazos";
+import { prazosParaRecalcular } from "@/lib/recalculo-prazos";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 const TIPOS = ["PETICAO", "RECURSO", "AUDIENCIA", "MANIFESTACAO", "OUTRO"] as const;
@@ -65,7 +67,8 @@ function parseDiasAntecedencia(valor: FormDataEntryValue | null): number | null 
  */
 function montarDadosPrazo(
   tipo: (typeof TIPOS)[number],
-  formData: FormData
+  formData: FormData,
+  extras: FeriadosExtras
 ): Pick<
   Prisma.PrazoUncheckedCreateInput,
   | "dataBase"
@@ -100,7 +103,7 @@ function montarDadosPrazo(
   const dias = Number(formData.get("dias") ?? 0);
   const contagem: TipoContagem =
     formData.get("contagem") === "DIAS_CORRIDOS" ? "DIAS_CORRIDOS" : "DIAS_UTEIS";
-  const dataFinal = calcularDataFinal(dataBase, dias, contagem);
+  const dataFinal = calcularDataFinal(dataBase, dias, contagem, extras);
   return {
     dataBase,
     dias,
@@ -124,7 +127,7 @@ export async function criarPrazo(formData: FormData) {
     data: {
       processoId,
       tipo,
-      ...montarDadosPrazo(tipo, formData),
+      ...montarDadosPrazo(tipo, formData, await carregarFeriadosLocais()),
       diasAntecedenciaNotificacao: parseDiasAntecedencia(
         formData.get("diasAntecedenciaNotificacao")
       ),
@@ -151,7 +154,7 @@ export async function atualizarPrazo(id: string, formData: FormData) {
     data: {
       processoId,
       tipo,
-      ...montarDadosPrazo(tipo, formData),
+      ...montarDadosPrazo(tipo, formData, await carregarFeriadosLocais()),
       diasAntecedenciaNotificacao: parseDiasAntecedencia(
         formData.get("diasAntecedenciaNotificacao")
       ),
@@ -214,4 +217,21 @@ export async function definirPoloNaRevisao(processoId: string, formData: FormDat
   await prisma.processo.update({ where: { id: processoId }, data: { poloCliente: polo } });
   revalidatePath("/prazos/revisar");
   redirect("/prazos/revisar");
+}
+
+/** Aplica o vencimento recalculado (recesso/feriados locais) aos prazos marcados. */
+export async function aplicarRecalculoPrazos(formData: FormData) {
+  const ids = new Set(formData.getAll("prazoId").map((v) => v.toString()));
+  let alterados = 0;
+  for (const item of await prazosParaRecalcular()) {
+    if (!ids.has(item.id)) continue;
+    await prisma.prazo.update({
+      where: { id: item.id },
+      data: { dataBase: item.dataBaseNova, dataFinal: item.dataFinalNova },
+    });
+    alterados += 1;
+  }
+  revalidatePath("/prazos");
+  revalidatePath("/");
+  redirect(`/prazos/recalcular?alterados=${alterados}`);
 }

@@ -31,11 +31,14 @@ export function PrazoForm({
   prazo,
   processos,
   processoIdPadrao,
+  feriadosLocais = [],
   action,
 }: {
   prazo?: Prazo;
   processos: (Pick<Processo, "id" | "numeroProcesso"> & { cliente: { nome: string } })[];
   processoIdPadrao?: string;
+  /** Feriados locais cadastrados ("AAAA-MM-DD"), para a prévia do vencimento. */
+  feriadosLocais?: string[];
   action: (formData: FormData) => void;
 }) {
   const [tipo, setTipo] = useState<TipoPrazo>(
@@ -69,8 +72,8 @@ export function PrazoForm({
     }
     const [ano, mes, dia] = dataBase.split("-").map(Number);
     const base = new Date(Date.UTC(ano, mes - 1, dia));
-    return calcularDataFinal(base, diasNumero, contagem);
-  }, [dataBase, dias, contagem]);
+    return calcularDataFinal(base, diasNumero, contagem, new Set(feriadosLocais));
+  }, [dataBase, dias, contagem, feriadosLocais]);
 
   const dataHoraAudiencia = useMemo(() => {
     if (!dataAudiencia || !horaAudiencia) return null;
@@ -272,6 +275,11 @@ export function PrazoForm({
             <span className="text-texto-secundario">Data final calculada: </span>
             <span className="font-semibold tabular-nums">
               {dataFinal ? formatarData(dataFinal) : "—"}
+            </span>
+            <span className="mt-1 block text-xs text-texto-secundario">
+              {contagem === "DIAS_UTEIS"
+                ? "Não contam fins de semana, feriados nacionais, feriados locais cadastrados e a suspensão de 20/12 a 20/01 (CPC, art. 220)."
+                : "Conta todos os dias; se vencer em dia sem expediente (inclusive no recesso de 20/12 a 06/01), passa para o próximo dia útil."}
             </span>
           </div>
         </>

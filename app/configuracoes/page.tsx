@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { SecaoFeriados } from "@/components/secao-feriados";
 import {
   LABEL_STATUS_NOTIFICACAO,
   LABEL_TIPO_PRAZO,
@@ -69,6 +70,8 @@ export default async function ConfiguracoesPage({
           action={salvarConfiguracaoPublicacoes}
         />
       </div>
+
+      <SecaoFeriados />
 
       <h2 id="pastas" className={`${classeTituloSecao} mb-3 scroll-mt-6`}>Pasta do Escritório (OneDrive)</h2>
       <p className="text-sm text-texto-secundario mb-4">

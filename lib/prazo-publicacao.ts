@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { carregarFeriadosLocais } from "@/lib/feriados";
 import type { PoloProcessual } from "@/app/generated/prisma/client";
 import { classificarDestinatario, fraseAoRedor, inferirPoloCliente } from "@/lib/polo";
 import {
   calcularDataFinal,
-  ehDiaUtil,
   proximoDiaUtil,
+  type FeriadosExtras,
   type TipoContagem,
 } from "@/lib/prazos";
 
@@ -109,23 +110,24 @@ function diaCivilUtc(data: Date): Date {
   return new Date(Date.UTC(data.getFullYear(), data.getMonth(), data.getDate()));
 }
 
-/** Considera-se publicada no 1º dia útil seguinte à disponibilização no DJEN. */
-export function dataPublicacaoEfetiva(dataDisponibilizacao: Date): Date {
-  return proximoDiaUtil(diaCivilUtc(dataDisponibilizacao));
+/**
+ * Considera-se publicada no 1º dia com expediente seguinte à disponibilização
+ * no DJEN (Lei 11.419/2006, art. 4º). No recesso (20/12 a 06/01) não há
+ * expediente: disponibilizada em 22/12, publica-se em 07/01 — e o prazo em
+ * dias úteis só começa a contar em 21/01 (suspensão do CPC, art. 220).
+ */
+export function dataPublicacaoEfetiva(dataDisponibilizacao: Date, extras?: FeriadosExtras): Date {
+  return proximoDiaUtil(diaCivilUtc(dataDisponibilizacao), extras);
 }
 
 export function calcularVencimentoPublicacao(
   dataDisponibilizacao: Date,
   dias: number,
-  contagem: TipoContagem
+  contagem: TipoContagem,
+  extras?: FeriadosExtras
 ): { dataBase: Date; dataFinal: Date } {
-  const dataBase = dataPublicacaoEfetiva(dataDisponibilizacao);
-  let dataFinal = calcularDataFinal(dataBase, dias, contagem);
-  // Em dias corridos, vencimento em dia não útil prorroga para o próximo dia útil.
-  if (contagem === "DIAS_CORRIDOS" && !ehDiaUtil(dataFinal)) {
-    dataFinal = proximoDiaUtil(dataFinal);
-  }
-  return { dataBase, dataFinal };
+  const dataBase = dataPublicacaoEfetiva(dataDisponibilizacao, extras);
+  return { dataBase, dataFinal: calcularDataFinal(dataBase, dias, contagem, extras) };
 }
 
 /**
@@ -209,7 +211,8 @@ export async function gerarPrazoDaPublicacao(
   const { dataBase, dataFinal } = calcularVencimentoPublicacao(
     publicacao.dataPublicacao,
     identificado.dias,
-    contagem
+    contagem,
+    await carregarFeriadosLocais()
   );
 
   await prisma.prazo.create({

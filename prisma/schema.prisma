@@ -790,3 +790,15 @@ model ConfiguracaoPastas {
   caminho      String?
   atualizadoEm DateTime @updatedAt
 }
+
+/// Feriado local ou suspensão de expediente (tribunal, estado, comarca),
+/// usado na contagem dos prazos além dos feriados nacionais e do recesso.
+model FeriadoLocal {
+  id          String   @id @default(cuid())
+  /// Dia, meia-noite UTC.
+  data        DateTime @unique
+  descricao   String
+  /// Ex.: "TJPA", "Pará", "Belém".
+  abrangencia String?
+  criadoEm    DateTime @default(now())
+}

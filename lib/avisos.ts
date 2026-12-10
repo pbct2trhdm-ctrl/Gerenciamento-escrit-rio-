@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { prazosParaRecalcular } from "@/lib/recalculo-prazos";
 import { diasRestantes } from "@/lib/prazos";
 import { statusEfetivoParcela, diasDesde, DIAS_ALERTA_ALVARA } from "@/lib/financeiro";
 import { diaDeIso, hojeIso, itensDaAgenda, somarDias } from "@/lib/agenda";
@@ -24,7 +25,7 @@ const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n =
 
 export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvisos> {
   const hoje = diaDeIso(hojeIso(agora))!;
-  const [prazos, publicacoesNovas, semPrazo, agenda, parcelas, alvaras, djen] = await Promise.all([
+  const [prazos, publicacoesNovas, semPrazo, agenda, parcelas, alvaras, djen, aRecalcular] = await Promise.all([
     prisma.prazo.findMany({ where: { status: "PENDENTE" }, select: { dataFinal: true, tipo: true, aConferir: true } }),
     prisma.publicacao.count({ where: { lida: false } }),
     prisma.publicacao.count({ where: { prazoADefinir: true } }),
@@ -32,6 +33,7 @@ export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvi
     prisma.parcela.findMany({ where: { status: "PENDENTE" }, select: { status: true, vencimento: true } }),
     prisma.alvara.findMany({ where: { status: "AGUARDANDO_REPASSE" }, select: { dataRecebimento: true } }),
     prisma.configuracaoPublicacoes.findUnique({ where: { id: 1 }, select: { ultimoErro: true, ultimoErroEm: true } }),
+    prazosParaRecalcular().then((l) => l.length),
   ]);
 
   const dias = prazos.map((p) => ({ ...p, dias: diasRestantes(p.dataFinal, agora) }));
@@ -51,6 +53,13 @@ export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvi
     titulo: "A última busca no DJEN falhou",
     detalhe: djen?.ultimoErro ?? undefined,
     href: "/publicacoes",
+  });
+  incluir(aRecalcular > 0, {
+    chave: "recalcular",
+    nivel: "critico",
+    titulo: plural(aRecalcular, "prazo com vencimento a corrigir", "prazos com vencimento a corrigir"),
+    detalhe: "Suspensão de 20/12 a 20/01 ou feriado local",
+    href: "/prazos/recalcular",
   });
   incluir(atrasados > 0, { chave: "atrasados", nivel: "critico", titulo: plural(atrasados, "prazo atrasado", "prazos atrasados"), href: "/?filtro=hoje" });
   incluir(vencemHoje > 0, { chave: "hoje", nivel: "critico", titulo: plural(vencemHoje, "prazo vence hoje", "prazos vencem hoje"), href: "/?filtro=hoje" });

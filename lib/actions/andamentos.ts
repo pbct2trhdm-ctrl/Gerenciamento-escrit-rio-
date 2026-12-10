@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { carregarFeriadosLocais } from "@/lib/feriados";
 import { arquivarAnexoNaPasta, subpastaDoAndamento } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -172,7 +173,7 @@ export async function criarAndamento(formData: FormData) {
     const dias = Number(formData.get("prazoDias") ?? 0);
     const contagem: TipoContagem =
       formData.get("prazoContagem") === "DIAS_CORRIDOS" ? "DIAS_CORRIDOS" : "DIAS_UTEIS";
-    const dataFinal = calcularDataFinal(dataBasePrazo, dias, contagem);
+    const dataFinal = calcularDataFinal(dataBasePrazo, dias, contagem, await carregarFeriadosLocais());
 
     await prisma.prazo.create({
       data: {

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { carregarFeriadosLocais } from "@/lib/feriados";
 import { ordenarProcessosPorCliente } from "@/lib/ordenacao";
 import { PrazoForm } from "@/components/prazo-form";
 import { criarPrazo } from "@/lib/actions/prazos";
@@ -24,6 +25,7 @@ export default async function NovoPrazoPage({
       />
       <h1 className={`${classeTituloPagina} mb-6`}>Novo prazo</h1>
       <PrazoForm
+        feriadosLocais={[...(await carregarFeriadosLocais())]}
         processos={processos}
         processoIdPadrao={processoId}
         action={criarPrazo}

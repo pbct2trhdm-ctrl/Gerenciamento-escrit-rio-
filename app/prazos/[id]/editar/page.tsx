@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { carregarFeriadosLocais } from "@/lib/feriados";
 import { prisma } from "@/lib/prisma";
 import { ordenarProcessosPorCliente } from "@/lib/ordenacao";
 import { PrazoForm } from "@/components/prazo-form";
@@ -29,6 +30,7 @@ export default async function EditarPrazoPage({
       <LinkVoltar href="/prazos" label="Voltar para Prazos" />
       <h1 className={`${classeTituloPagina} mb-6`}>Editar prazo</h1>
       <PrazoForm
+        feriadosLocais={[...(await carregarFeriadosLocais())]}
         prazo={prazo}
         processos={processos}
         action={atualizarPrazo.bind(null, id)}

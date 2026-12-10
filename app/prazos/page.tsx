@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { prazosParaRecalcular } from "@/lib/recalculo-prazos";
 import { prisma } from "@/lib/prisma";
 import { ordenarProcessosPorCliente } from "@/lib/ordenacao";
 import {
@@ -55,9 +56,22 @@ export default async function PrazosPage({
       select: { id: true, numeroProcesso: true, cliente: { select: { nome: true } } },
     }).then(ordenarProcessosPorCliente),
   ]);
+  const aRecalcular = (await prazosParaRecalcular()).length;
 
   return (
     <div className="max-w-6xl">
+      {aRecalcular > 0 && (
+        <Link
+          href="/prazos/recalcular"
+          className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-critico/30 bg-critico-fundo px-4 py-3 text-sm text-critico hover:bg-red-100"
+        >
+          <span>
+            <strong>{aRecalcular} prazo(s) com vencimento a corrigir</strong> pela suspensão de 20/12 a 20/01 ou por
+            feriados locais.
+          </span>
+          <span className="font-semibold">Conferir e corrigir →</span>
+        </Link>
+      )}
       <div className="flex items-center justify-between mb-6">
         <h1 className={classeTituloPagina}>Prazos</h1>
         <div className="flex flex-wrap gap-2">

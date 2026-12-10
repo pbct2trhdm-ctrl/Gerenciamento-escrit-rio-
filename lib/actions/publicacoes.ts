@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { carregarFeriadosLocais } from "@/lib/feriados";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { UFS_BRASIL } from "@/lib/formatacao";
@@ -96,7 +97,8 @@ export async function definirPrazoDaPublicacao(publicacaoId: string, formData: F
   const { dataBase, dataFinal } = calcularVencimentoPublicacao(
     publicacao.dataPublicacao,
     dias,
-    contagem
+    contagem,
+    await carregarFeriadosLocais()
   );
 
   await prisma.prazo.create({

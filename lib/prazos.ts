@@ -64,30 +64,84 @@ function ehFimDeSemana(data: Date): boolean {
   return diaSemana === 0 || diaSemana === 6;
 }
 
+/** "AAAA-MM-DD" de uma data gravada (meia-noite UTC). */
+export function isoDia(data: Date): string {
+  return data.toISOString().slice(0, 10);
+}
+
+/** Feriados locais/suspensões cadastrados (Configurações → Feriados), como "AAAA-MM-DD". */
+export type FeriadosExtras = ReadonlySet<string>;
+const SEM_EXTRAS: FeriadosExtras = new Set();
+
+/** 20/12 a 20/01: contagem dos prazos processuais suspensa (CPC, art. 220; CLT, art. 775-A). */
+export function emSuspensaoDePrazos(data: Date): boolean {
+  const md = isoDia(data).slice(5);
+  return md >= "12-20" || md <= "01-20";
+}
+
+/** 20/12 a 06/01: recesso forense, sem expediente (Res. CNJ 244/2016). De 07/01 a 20/01 há expediente. */
+export function emRecessoForense(data: Date): boolean {
+  const md = isoDia(data).slice(5);
+  return md >= "12-20" || md <= "01-06";
+}
+
 /**
- * Calcula a data final de um prazo a partir da data base, quantidade de dias e tipo de contagem.
- * Em dias úteis, pula fins de semana e feriados nacionais (fixos e móveis).
+ * Por que o dia não conta no prazo em dias úteis (ou null se conta):
+ * fim de semana, feriado nacional, feriado local cadastrado ou a
+ * suspensão de 20/12 a 20/01.
+ */
+export function motivoDiaNaoUtil(data: Date, extras: FeriadosExtras = SEM_EXTRAS): string | null {
+  const dia = data.getUTCDay();
+  if (dia === 0) return "domingo";
+  if (dia === 6) return "sábado";
+  if (ehFeriado(data, new Map())) return "feriado nacional";
+  if (extras.has(isoDia(data))) return "feriado local";
+  if (emSuspensaoDePrazos(data)) return "suspensão de prazos (CPC, art. 220)";
+  return null;
+}
+
+/** Dia que conta na contagem em dias úteis. */
+export function ehDiaUtil(data: Date, extras: FeriadosExtras = SEM_EXTRAS): boolean {
+  return motivoDiaNaoUtil(data, extras) === null;
+}
+
+/** Dia com expediente forense (vale para a data de publicação e para prorrogar vencimento). */
+export function temExpediente(data: Date, extras: FeriadosExtras = SEM_EXTRAS): boolean {
+  return !ehFimDeSemana(data) && !ehFeriado(data, new Map()) && !extras.has(isoDia(data)) && !emRecessoForense(data);
+}
+
+/**
+ * Calcula a data final de um prazo a partir da data base (o dia da
+ * intimação/publicação, que não conta), quantidade de dias e contagem.
+ *
+ * - Dias úteis (CPC, arts. 219 e 224): só contam dias úteis; não contam fins
+ *   de semana, feriados nacionais, feriados locais cadastrados e a suspensão
+ *   de 20/12 a 20/01 (CPC, art. 220).
+ * - Dias corridos: conta todos os dias, sem suspender no recesso (prazos
+ *   materiais e penais podem correr nele; na dúvida o vencimento fica mais
+ *   cedo, nunca mais tarde). Se vencer em dia sem expediente, prorroga para o
+ *   próximo dia com expediente (CPC, art. 224, § 1º; CPP, art. 798, § 3º).
  */
 export function calcularDataFinal(
   dataBase: Date,
   dias: number,
-  contagem: TipoContagem
+  contagem: TipoContagem,
+  extras: FeriadosExtras = SEM_EXTRAS
 ): Date {
   if (contagem === "DIAS_CORRIDOS") {
-    return addDias(dataBase, dias);
+    let final = addDias(dataBase, dias);
+    while (!temExpediente(final, extras)) final = addDias(final, 1);
+    return final;
   }
 
-  const cacheFeriados = new Map<number, Set<string>>();
   let atual = new Date(dataBase);
   let restantes = dias;
-
   while (restantes > 0) {
     atual = addDias(atual, 1);
-    if (!ehFimDeSemana(atual) && !ehFeriado(atual, cacheFeriados)) {
+    if (ehDiaUtil(atual, extras)) {
       restantes -= 1;
     }
   }
-
   return atual;
 }
 
@@ -100,14 +154,10 @@ export function prazoProximoDoVencimento(dataFinal: Date, referencia: Date = new
   return restantes <= 7;
 }
 
-export function ehDiaUtil(data: Date): boolean {
-  return !ehFimDeSemana(data) && !ehFeriado(data, new Map());
-}
-
-/** Primeiro dia útil estritamente posterior à data (fins de semana e feriados nacionais). */
-export function proximoDiaUtil(data: Date): Date {
+/** Primeiro dia com expediente estritamente posterior à data. */
+export function proximoDiaUtil(data: Date, extras: FeriadosExtras = SEM_EXTRAS): Date {
   let atual = addDias(data, 1);
-  while (!ehDiaUtil(atual)) {
+  while (!temExpediente(atual, extras)) {
     atual = addDias(atual, 1);
   }
   return atual;
