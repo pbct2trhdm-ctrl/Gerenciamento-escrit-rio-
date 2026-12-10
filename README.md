@@ -131,6 +131,10 @@ Instala dependências, aplica as migrações, regenera o Prisma Client e, se o s
 
 O modelo de dados não possui campos de usuário/autenticação, mas foi desenhado para permitir adicionar isso depois sem reestruturação (basta incluir uma tabela de usuários e um `usuarioId` opcional nas entidades).
 
+## Zerar o conteúdo (recomeçar o cadastro)
+
+`npm run zerar` pede confirmação por escrito ("APAGAR TUDO"), faz um backup completo (`npm run backup`) e só então apaga clientes, processos, prazos, andamentos, publicações, agenda, cronogramas, atualizações ao cliente, financeiro e os anexos internos (`storage/anexos`). Mantém as configurações (WhatsApp, DJEN, pasta do OneDrive, DataJud, feriados locais) e não toca nas pastas do OneDrive. Se o sistema roda como serviço, ele é parado durante a limpeza e religado no fim — ver `scripts/zerar.sh`.
+
 ## Créditos
 
 Partes adaptadas do [Rito](https://github.com/matheusmongarde/rito) (licença MIT) — ver `AVISOS-DE-TERCEIROS.md`.
