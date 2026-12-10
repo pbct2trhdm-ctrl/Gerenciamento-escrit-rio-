@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "fs";
+import { existsSync, readdirSync, statSync } from "fs";
 import { copyFile, mkdir, readdir, rename, stat } from "fs/promises";
 import os from "os";
 import path from "path";
@@ -11,25 +11,22 @@ import {
 import { caminhoAbsolutoAnexo } from "@/lib/anexos";
 
 /**
- * Pasta do Escritório: uma pasta por cliente e, dentro dela, uma por
- * processo (judicial ou administrativo), com subpastas fixas.
+ * Pasta do Escritório (ex.: no OneDrive): uma pasta por cliente e, dentro
+ * dela, uma por processo (judicial ou administrativo).
  *
- *   Escritório/
- *   └─ Theila Souza Mendes/
- *      ├─ Documentos pessoais/
- *      ├─ Contratos e honorários/
- *      └─ 0801234-56.2025.8.14.0301 - Consumidor/
- *         ├─ Petições/  Documentos do processo/
- *         └─ Decisões e sentenças/  Atualizações ao cliente/
+ * Dois modos convivem, cliente a cliente:
+ *  - pasta criada pelo sistema: nome = nome do cliente, com as subpastas
+ *    padrão (Documentos pessoais, Contratos e honorários; no processo:
+ *    Petições, Documentos do processo, Decisões e sentenças, Atualizações
+ *    ao cliente). Renomear o cliente renomeia a pasta.
+ *  - pasta já existente, ligada pelo advogado (pastaManual): o sistema usa a
+ *    pasta como está — não renomeia nem cria subpastas padrão nela. A pasta
+ *    do processo é procurada pelo número dentro da pasta do cliente; se não
+ *    houver, só é criada quando precisar guardar um arquivo.
  *
- * A raiz fica em ConfiguracaoPastas (Configurações). O banco guarda o nome
- * da pasta do cliente (Cliente.pasta, relativo à raiz) e o da pasta do
- * processo (Processo.pasta / ProcessoAdministrativo.pasta, relativo à pasta
- * do cliente) — assim renomear o cliente move junto os processos.
- *
- * Tudo aqui é "melhor esforço": se a pasta não estiver configurada ou o
- * OneDrive estiver indisponível, o cadastro segue normalmente e só registra
- * o erro no log. Nada é apagado das pastas pelo sistema.
+ * O banco guarda o nome da pasta do cliente (Cliente.pasta, relativo à
+ * raiz) e o da pasta do processo (relativo à pasta do cliente). Tudo aqui é
+ * "melhor esforço" e nada é apagado das pastas pelo sistema.
  */
 
 export const SUBPASTAS_CLIENTE = ["Documentos pessoais", "Contratos e honorários"] as const;
@@ -75,6 +72,41 @@ export function nomeSeguro(texto: string): string {
   return (limpo || "Sem nome").slice(0, 120);
 }
 
+/** Forma comparável de um nome: sem acentos, minúsculas, só letras/números. */
+export function nomeComparavel(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+const PALAVRAS_IGNORADAS = new Set(["de", "da", "do", "das", "dos", "e", "ltda", "me", "sa", "eireli"]);
+
+/** Semelhança entre o nome de uma pasta e o de um cliente (0 a 1). */
+export function semelhancaDeNomes(pasta: string, cliente: string): number {
+  const palavras = (t: string) => nomeComparavel(t).split(" ").filter((p) => p && !PALAVRAS_IGNORADAS.has(p));
+  const a = palavras(pasta);
+  const b = palavras(cliente);
+  if (!a.length || !b.length) return 0;
+  if (a.join(" ") === b.join(" ")) return 1;
+  const comuns = a.filter((p) => b.includes(p)).length;
+  // Só o nome idêntico vale 1; conter o nome (ex.: "Ana Barros - INSS") fica abaixo, como sugestão.
+  const base = Math.min(0.95, comuns / Math.min(a.length, b.length));
+  // O primeiro nome precisa bater para evitar "Maria Silva" × "João Silva".
+  return a[0] === b[0] ? base : base * 0.5;
+}
+
+/** Subpastas imediatas (sem ocultas). */
+export function subpastasDe(pastaAbs: string): string[] {
+  if (!existsSync(pastaAbs)) return [];
+  return readdirSync(pastaAbs, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+    .map((e) => e.name)
+    .sort((x, y) => x.localeCompare(y, "pt-BR"));
+}
+
 async function criarSubpastas(base: string, subpastas: readonly string[]) {
   await mkdir(base, { recursive: true });
   for (const sub of subpastas) await mkdir(path.join(base, sub), { recursive: true });
@@ -98,11 +130,37 @@ function idCurto(id: string) {
   return id.slice(-5);
 }
 
-async function pastaDoCliente(clienteId: string): Promise<string | null> {
+export class PastaNaoEncontrada extends Error {}
+
+async function pastaDoCliente(clienteId: string, criar: boolean): Promise<string | null> {
   const raiz = await raizEscritorio();
   if (!raiz) return null;
   const cliente = await prisma.cliente.findUnique({ where: { id: clienteId } });
   if (!cliente) return null;
+
+  // Pasta existente ligada pelo advogado: usa como está.
+  if (cliente.pastaManual && cliente.pasta) {
+    const absoluta = path.join(raiz, cliente.pasta);
+    if (existsSync(absoluta)) return absoluta;
+    throw new PastaNaoEncontrada(
+      `A pasta "${cliente.pasta}" não foi encontrada (foi renomeada ou movida no Finder?). Vincule de novo em Configurações → Vincular pastas.`
+    );
+  }
+
+  // Sem pasta ainda: se já existe uma pasta com o mesmo nome do cliente, liga a ela.
+  if (!cliente.pasta) {
+    const usadas = new Set(
+      (await prisma.cliente.findMany({ where: { pasta: { not: null } }, select: { pasta: true } })).map((c) => c.pasta)
+    );
+    const alvo = nomeComparavel(cliente.nome);
+    const igual = subpastasDe(raiz).find((nome) => !usadas.has(nome) && nomeComparavel(nome) === alvo);
+    if (igual) {
+      await prisma.cliente.update({ where: { id: clienteId }, data: { pasta: igual, pastaManual: true } });
+      return path.join(raiz, igual);
+    }
+  }
+
+  if (!criar && !(cliente.pasta && existsSync(path.join(raiz, cliente.pasta)))) return null;
 
   let desejada = nomeSeguro(cliente.nome);
   // Dois clientes com o mesmo nome: o segundo ganha um sufixo.
@@ -132,35 +190,99 @@ function nomePastaAdministrativo(p: { id: string; orgao: string; tipo: string; n
   return nomeSeguro(p.numeroProtocolo ? `${base} - ${p.numeroProtocolo}` : `${base} (${idCurto(p.id)})`);
 }
 
-async function pastaDoProcesso(processoId: string): Promise<string | null> {
+/** Subpasta cujo nome contém o número (só dígitos; no CNJ bastam os 13 primeiros). */
+function procurarPorNumero(pastaCliente: string, numero: string | null, ocupadas: Set<string>): string | null {
+  const digitos = (numero ?? "").replace(/\D/g, "");
+  if (digitos.length < 6) return null;
+  const chave = digitos.length === 20 ? digitos.slice(0, 13) : digitos;
+  return subpastasDe(pastaCliente).find((nome) => !ocupadas.has(nome) && nome.replace(/\D/g, "").includes(chave)) ?? null;
+}
+
+type DadosPastaProcesso = { pasta: string | null; pastaManual: boolean; clienteId: string; numero: string | null; nome: string };
+
+async function resolverPastaDeProcesso(
+  dados: DadosPastaProcesso,
+  criar: boolean,
+  salvar: (pasta: string, manual: boolean) => Promise<unknown>,
+  ocupadasNoCliente: () => Promise<Set<string>>
+): Promise<string | null> {
+  const pastaCliente = await pastaDoCliente(dados.clienteId, criar);
+  if (!pastaCliente) return null;
+
+  if (dados.pastaManual && dados.pasta) {
+    const absoluta = path.join(pastaCliente, dados.pasta);
+    if (existsSync(absoluta)) return absoluta;
+    throw new PastaNaoEncontrada(`A pasta do processo "${dados.pasta}" não foi encontrada dentro da pasta do cliente.`);
+  }
+
+  const cliente = await prisma.cliente.findUnique({ where: { id: dados.clienteId }, select: { pastaManual: true } });
+  if (cliente?.pastaManual) {
+    // Pasta do cliente organizada pelo advogado: procura a do processo pelo número.
+    if (dados.pasta && existsSync(path.join(pastaCliente, dados.pasta))) return path.join(pastaCliente, dados.pasta);
+    const achada = procurarPorNumero(pastaCliente, dados.numero, await ocupadasNoCliente());
+    if (achada) {
+      await salvar(achada, true);
+      return path.join(pastaCliente, achada);
+    }
+    if (!criar) return null;
+  }
+
+  const absoluta = await garantirPasta(pastaCliente, dados.pasta, dados.nome, SUBPASTAS_PROCESSO);
+  if (dados.pasta !== dados.nome) await salvar(dados.nome, false);
+  return absoluta;
+}
+
+async function ocupadasDoCliente(clienteId: string): Promise<Set<string>> {
+  const [judiciais, administrativos] = await Promise.all([
+    prisma.processo.findMany({ where: { clienteId, pasta: { not: null } }, select: { pasta: true } }),
+    prisma.processoAdministrativo.findMany({ where: { clienteId, pasta: { not: null } }, select: { pasta: true } }),
+  ]);
+  return new Set([...judiciais, ...administrativos].map((p) => p.pasta!));
+}
+
+async function pastaDoProcesso(processoId: string, criar: boolean): Promise<string | null> {
   const processo = await prisma.processo.findUnique({ where: { id: processoId } });
   if (!processo) return null;
-  const pastaCliente = await pastaDoCliente(processo.clienteId);
-  if (!pastaCliente) return null;
-  const desejada = nomePastaProcesso(processo);
-  const absoluta = await garantirPasta(pastaCliente, processo.pasta, desejada, SUBPASTAS_PROCESSO);
-  if (processo.pasta !== desejada) await prisma.processo.update({ where: { id: processoId }, data: { pasta: desejada } });
-  return absoluta;
+  return resolverPastaDeProcesso(
+    {
+      pasta: processo.pasta,
+      pastaManual: processo.pastaManual,
+      clienteId: processo.clienteId,
+      numero: processo.numeroProcesso,
+      nome: nomePastaProcesso(processo),
+    },
+    criar,
+    (pasta, manual) => prisma.processo.update({ where: { id: processoId }, data: { pasta, pastaManual: manual } }),
+    () => ocupadasDoCliente(processo.clienteId)
+  );
 }
 
-async function pastaDoAdministrativo(id: string): Promise<string | null> {
+async function pastaDoAdministrativo(id: string, criar: boolean): Promise<string | null> {
   const processo = await prisma.processoAdministrativo.findUnique({ where: { id } });
   if (!processo) return null;
-  const pastaCliente = await pastaDoCliente(processo.clienteId);
-  if (!pastaCliente) return null;
-  const desejada = nomePastaAdministrativo(processo);
-  const absoluta = await garantirPasta(pastaCliente, processo.pasta, desejada, SUBPASTAS_PROCESSO);
-  if (processo.pasta !== desejada) {
-    await prisma.processoAdministrativo.update({ where: { id }, data: { pasta: desejada } });
-  }
-  return absoluta;
+  return resolverPastaDeProcesso(
+    {
+      pasta: processo.pasta,
+      pastaManual: processo.pastaManual,
+      clienteId: processo.clienteId,
+      numero: processo.numeroProtocolo,
+      nome: nomePastaAdministrativo(processo),
+    },
+    criar,
+    (pasta, manual) => prisma.processoAdministrativo.update({ where: { id }, data: { pasta, pastaManual: manual } }),
+    () => ocupadasDoCliente(processo.clienteId)
+  );
 }
 
-/** Cria (ou renomeia) a pasta do cliente/processo e devolve o caminho absoluto. */
-export async function garantirPastaDe(alvo: AlvoPasta): Promise<string | null> {
-  if (alvo.tipo === "cliente") return pastaDoCliente(alvo.id);
-  if (alvo.tipo === "processo") return pastaDoProcesso(alvo.id);
-  return pastaDoAdministrativo(alvo.id);
+/**
+ * Caminho absoluto da pasta do cliente/processo. Com `criar`, cria a pasta
+ * padrão se ainda não houver (ou renomeia a criada pelo sistema); sem
+ * `criar`, só encontra/liga pastas que já existem.
+ */
+export async function garantirPastaDe(alvo: AlvoPasta, criar = true): Promise<string | null> {
+  if (alvo.tipo === "cliente") return pastaDoCliente(alvo.id, criar);
+  if (alvo.tipo === "processo") return pastaDoProcesso(alvo.id, criar);
+  return pastaDoAdministrativo(alvo.id, criar);
 }
 
 /** Versão que nunca falha — para chamar depois de salvar um cadastro. */
@@ -199,16 +321,18 @@ async function copiarSemSobrescrever(origem: string, pastaDestino: string, nomeD
 
 /**
  * Guarda na pasta do processo/cliente uma cópia de um anexo salvo pelo
- * sistema (storage/anexos). Nunca falha.
+ * sistema (storage/anexos). Nunca falha. Com `criar` falso (sincronização
+ * de uma pasta já organizada), só copia se a pasta já existir.
  */
 export async function arquivarAnexoNaPasta(
   alvo: AlvoPasta,
   subpasta: SubpastaProcesso | SubpastaCliente,
   caminhoAnexo: string,
-  nomeArquivo: string
+  nomeArquivo: string,
+  criar = true
 ): Promise<boolean> {
   try {
-    const pasta = await garantirPastaDe(alvo);
+    const pasta = await garantirPastaDe(alvo, criar);
     if (!pasta) return false;
     return await copiarSemSobrescrever(caminhoAbsolutoAnexo(caminhoAnexo), path.join(pasta, subpasta), nomeArquivo);
   } catch (erro) {
@@ -254,32 +378,77 @@ export type Documentos =
   | { situacao: "sem_configuracao" }
   | { situacao: "erro"; mensagem: string }
   | {
+      situacao: "sem_pasta";
+      /** Pastas que podem ser ligadas a este cadastro (na raiz, para cliente; na pasta do cliente, para processo). */
+      opcoes: { nome: string; sugerida: boolean }[];
+      /** Para processo: o cliente ainda não tem pasta. */
+      clienteSemPasta?: boolean;
+    }
+  | {
       situacao: "ok";
       pastaRelativa: string;
+      manual: boolean;
+      /** Subpastas onde dá para enviar arquivos ("" = a própria pasta). */
+      destinos: string[];
       grupos: GrupoDocumentos[];
       /** Só no cliente: pastas dos processos, com quantos arquivos têm. */
       processos?: { nome: string; relativo: string; total: number; href: string | null }[];
     };
 
+/** Para a tela de "sem pasta": opções de pastas existentes para ligar. */
+async function opcoesParaVincular(alvo: AlvoPasta): Promise<Documentos> {
+  const raiz = (await raizEscritorio())!;
+  if (alvo.tipo === "cliente") {
+    const cliente = await prisma.cliente.findUnique({ where: { id: alvo.id }, select: { nome: true } });
+    const usadas = new Set(
+      (await prisma.cliente.findMany({ where: { pasta: { not: null } }, select: { pasta: true } })).map((c) => c.pasta)
+    );
+    const opcoes = subpastasDe(raiz)
+      .filter((nome) => !usadas.has(nome))
+      .map((nome) => ({ nome, nota: semelhancaDeNomes(nome, cliente?.nome ?? "") }))
+      .sort((a, b) => b.nota - a.nota || a.nome.localeCompare(b.nome, "pt-BR"))
+      .map(({ nome, nota }) => ({ nome, sugerida: nota >= 0.6 }));
+    return { situacao: "sem_pasta", opcoes };
+  }
+  const processo =
+    alvo.tipo === "processo"
+      ? await prisma.processo.findUnique({ where: { id: alvo.id }, select: { clienteId: true } })
+      : await prisma.processoAdministrativo.findUnique({ where: { id: alvo.id }, select: { clienteId: true } });
+  if (!processo) return { situacao: "erro", mensagem: "Cadastro não encontrado." };
+  const pastaCliente = await pastaDoCliente(processo.clienteId, false);
+  if (!pastaCliente) return { situacao: "sem_pasta", opcoes: [], clienteSemPasta: true };
+  const ocupadas = await ocupadasDoCliente(processo.clienteId);
+  return {
+    situacao: "sem_pasta",
+    opcoes: subpastasDe(pastaCliente)
+      .filter((nome) => !ocupadas.has(nome))
+      .map((nome) => ({ nome, sugerida: false })),
+  };
+}
+
 /**
- * Lista os documentos da pasta do cliente ou do processo, por subpasta.
- * Arquivos soltos na pasta e subpastas criadas à mão aparecem em "Outros".
+ * Lista os documentos da pasta do cliente ou do processo, por subpasta (as
+ * que existirem — padrão do sistema ou organizadas pelo advogado). Não cria
+ * pastas: se o cadastro ainda não tem pasta, devolve as opções para ligar.
  */
 export async function listarDocumentos(alvo: AlvoPasta): Promise<Documentos> {
   const raiz = await raizEscritorio();
   if (!raiz) return { situacao: "sem_configuracao" };
   try {
-    const pasta = await garantirPastaDe(alvo);
-    if (!pasta) return { situacao: "erro", mensagem: "Cadastro não encontrado." };
-    const fixas: readonly string[] = alvo.tipo === "cliente" ? SUBPASTAS_CLIENTE : SUBPASTAS_PROCESSO;
+    const pasta = await garantirPastaDe(alvo, false);
+    if (!pasta) return await opcoesParaVincular(alvo);
 
-    const grupos: GrupoDocumentos[] = [];
-    for (const sub of fixas) {
-      const abs = path.join(pasta, sub);
-      grupos.push({ pasta: sub, relativo: path.relative(raiz, abs), arquivos: await listarArquivos(abs, raiz) });
-    }
+    const manual =
+      alvo.tipo === "cliente"
+        ? Boolean((await prisma.cliente.findUnique({ where: { id: alvo.id }, select: { pastaManual: true } }))?.pastaManual)
+        : alvo.tipo === "processo"
+          ? Boolean((await prisma.processo.findUnique({ where: { id: alvo.id }, select: { pastaManual: true } }))?.pastaManual)
+          : Boolean(
+              (await prisma.processoAdministrativo.findUnique({ where: { id: alvo.id }, select: { pastaManual: true } }))
+                ?.pastaManual
+            );
 
-    // Pastas de processos (no cliente) não entram em "Outros".
+    // Pastas de processos (no cliente) aparecem à parte, não como grupos.
     const [judiciais, administrativos] =
       alvo.tipo === "cliente"
         ? await Promise.all([
@@ -289,39 +458,43 @@ export async function listarDocumentos(alvo: AlvoPasta): Promise<Documentos> {
         : [[], []];
     const pastasDeProcesso = new Map<string, string>([
       ...judiciais.filter((p) => p.pasta).map((p) => [p.pasta!, `/processos/${p.id}?aba=documentos`] as [string, string]),
-      ...administrativos.filter((p) => p.pasta).map((p) => [p.pasta!, `/processos-administrativos/${p.id}#documentos`] as [string, string]),
+      ...administrativos
+        .filter((p) => p.pasta)
+        .map((p) => [p.pasta!, `/processos-administrativos/${p.id}#documentos`] as [string, string]),
     ]);
 
-    const outros: ArquivoListado[] = [];
+    const padrao: readonly string[] = alvo.tipo === "cliente" ? SUBPASTAS_CLIENTE : SUBPASTAS_PROCESSO;
+    const existentes = subpastasDe(pasta);
+    const ordem = [...padrao.filter((n) => existentes.includes(n)), ...existentes.filter((n) => !padrao.includes(n))];
+
+    const grupos: GrupoDocumentos[] = [];
     const processos: { nome: string; relativo: string; total: number; href: string | null }[] = [];
-    for (const entrada of await readdir(pasta, { withFileTypes: true })) {
-      if (entrada.name.startsWith(".") || fixas.includes(entrada.name)) continue;
-      const abs = path.join(pasta, entrada.name);
-      if (entrada.isDirectory()) {
-        const arquivos = await listarArquivos(abs, raiz);
-        if (alvo.tipo === "cliente") {
-          processos.push({
-            nome: entrada.name,
-            relativo: path.relative(raiz, abs),
-            total: arquivos.length,
-            href: pastasDeProcesso.get(entrada.name) ?? null,
-          });
-        } else {
-          outros.push(...arquivos.map((a) => ({ ...a, nome: path.join(entrada.name, a.nome) })));
-        }
-      } else if (entrada.isFile() && !entrada.name.startsWith("~$")) {
-        const info = await stat(abs);
-        outros.push({ nome: entrada.name, relativo: path.relative(raiz, abs), tamanho: info.size, modificado: info.mtime });
+    for (const sub of ordem) {
+      const abs = path.join(pasta, sub);
+      const arquivos = await listarArquivos(abs, raiz);
+      if (pastasDeProcesso.has(sub)) {
+        processos.push({ nome: sub, relativo: path.relative(raiz, abs), total: arquivos.length, href: pastasDeProcesso.get(sub)! });
+      } else {
+        grupos.push({ pasta: sub, relativo: path.relative(raiz, abs), arquivos });
       }
     }
-    if (outros.length) grupos.push({ pasta: "Outros", relativo: path.relative(raiz, pasta), arquivos: outros });
+
+    const soltos: ArquivoListado[] = [];
+    for (const entrada of await readdir(pasta, { withFileTypes: true })) {
+      if (!entrada.isFile() || entrada.name.startsWith(".") || entrada.name.startsWith("~$")) continue;
+      const abs = path.join(pasta, entrada.name);
+      const info = statSync(abs);
+      soltos.push({ nome: entrada.name, relativo: path.relative(raiz, abs), tamanho: info.size, modificado: info.mtime });
+    }
+    if (soltos.length) grupos.unshift({ pasta: "Arquivos na pasta", relativo: path.relative(raiz, pasta), arquivos: soltos });
 
     for (const grupo of grupos) grupo.arquivos.sort((a, b) => b.modificado.getTime() - a.modificado.getTime());
-    processos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
     return {
       situacao: "ok",
       pastaRelativa: path.relative(raiz, pasta),
+      manual,
+      destinos: ["", ...ordem.filter((n) => !pastasDeProcesso.has(n))],
       grupos,
       ...(alvo.tipo === "cliente" ? { processos } : {}),
     };
@@ -329,44 +502,55 @@ export async function listarDocumentos(alvo: AlvoPasta): Promise<Documentos> {
     const mensagem = erro instanceof Error ? erro.message : "erro desconhecido";
     return {
       situacao: "erro",
-      mensagem: /EPERM|EACCES|not permitted/i.test(mensagem)
-        ? "O macOS bloqueou o acesso à pasta do Escritório. Libere o Node em Ajustes do Sistema → Privacidade e Segurança → Acesso Total ao Disco e reinicie o sistema."
-        : `Não foi possível abrir a pasta do Escritório: ${mensagem}`,
+      mensagem:
+        erro instanceof PastaNaoEncontrada
+          ? mensagem
+          : /EPERM|EACCES|not permitted/i.test(mensagem)
+            ? "O macOS bloqueou o acesso à pasta do Escritório. Libere o Node em Ajustes do Sistema → Privacidade e Segurança → Acesso Total ao Disco e reinicie o sistema."
+            : `Não foi possível abrir a pasta do Escritório: ${mensagem}`,
     };
   }
 }
 
-export type ResumoSincronizacao = { clientes: number; processos: number; copiados: number; falhas: number };
+export type ResumoSincronizacao = {
+  clientes: number;
+  vinculados: number;
+  processos: number;
+  copiados: number;
+  falhas: number;
+};
 
 /**
- * Cria as pastas de todos os clientes e processos e copia para elas os
- * anexos que já existem no sistema (andamentos, atualizações ao cliente,
- * alvarás e comprovantes de repasse). Pode rodar de novo sem duplicar.
+ * Liga as pastas que já existem (nome igual ao do cliente; processo pelo
+ * número) e, com `criarFaltantes`, cria as que faltam e copia para elas os
+ * anexos já existentes no sistema. Pode rodar de novo sem duplicar.
  */
-export async function sincronizarTodasAsPastas(): Promise<ResumoSincronizacao> {
-  const resumo: ResumoSincronizacao = { clientes: 0, processos: 0, copiados: 0, falhas: 0 };
-  const contar = async (promessa: Promise<unknown>, campo: "clientes" | "processos") => {
+export async function sincronizarTodasAsPastas(criarFaltantes = true): Promise<ResumoSincronizacao> {
+  const resumo: ResumoSincronizacao = { clientes: 0, vinculados: 0, processos: 0, copiados: 0, falhas: 0 };
+  const tentar = async (fn: () => Promise<string | null>, campo: "clientes" | "processos") => {
     try {
-      if (await promessa) resumo[campo] += 1;
+      if (await fn()) resumo[campo] += 1;
     } catch (erro) {
       resumo.falhas += 1;
-      console.error("Falha ao criar pasta:", erro);
+      console.error("Falha ao preparar pasta:", erro);
     }
   };
 
-  for (const c of await prisma.cliente.findMany({ select: { id: true } })) await contar(pastaDoCliente(c.id), "clientes");
-  for (const p of await prisma.processo.findMany({ select: { id: true } })) await contar(pastaDoProcesso(p.id), "processos");
+  const manuaisAntes = await prisma.cliente.count({ where: { pastaManual: true } });
+  for (const c of await prisma.cliente.findMany({ select: { id: true } })) await tentar(() => pastaDoCliente(c.id, criarFaltantes), "clientes");
+  resumo.vinculados = (await prisma.cliente.count({ where: { pastaManual: true } })) - manuaisAntes;
+  for (const p of await prisma.processo.findMany({ select: { id: true } })) await tentar(() => pastaDoProcesso(p.id, criarFaltantes), "processos");
   for (const p of await prisma.processoAdministrativo.findMany({ select: { id: true } }))
-    await contar(pastaDoAdministrativo(p.id), "processos");
+    await tentar(() => pastaDoAdministrativo(p.id, criarFaltantes), "processos");
 
   const copiar = async (alvo: AlvoPasta, sub: SubpastaProcesso | SubpastaCliente, caminho: string, nome: string) => {
     if (!existsSync(caminhoAbsolutoAnexo(caminho))) return;
-    if (await arquivarAnexoNaPasta(alvo, sub, caminho, nome)) resumo.copiados += 1;
+    if (await arquivarAnexoNaPasta(alvo, sub, caminho, nome, criarFaltantes)) resumo.copiados += 1;
   };
 
   const andamentos = await prisma.andamento.findMany({
     where: { arquivoCaminho: { not: null } },
-    select: { tipo: true, data: true, arquivoCaminho: true, arquivoNome: true, processoId: true, processoAdministrativoId: true },
+    select: { tipo: true, arquivoCaminho: true, arquivoNome: true, processoId: true, processoAdministrativoId: true },
   });
   for (const a of andamentos) {
     const alvo: AlvoPasta | null = a.processoId
@@ -414,4 +598,73 @@ export async function sincronizarTodasAsPastas(): Promise<ResumoSincronizacao> {
   }
 
   return resumo;
+}
+
+export type SugestaoVinculo = { pasta: string; clienteId: string | null };
+
+/**
+ * Tela "Vincular pastas": pastas da raiz sem cliente, com o cliente mais
+ * parecido sugerido (cada cliente sugerido uma vez só).
+ */
+export async function sugerirVinculos(): Promise<{
+  raiz: string | null;
+  pastasLivres: SugestaoVinculo[];
+  clientesSemPasta: { id: string; nome: string }[];
+  vinculados: { id: string; nome: string; pasta: string; manual: boolean; existe: boolean }[];
+}> {
+  const raiz = await raizEscritorio();
+  const clientes = await prisma.cliente.findMany({ select: { id: true, nome: true, pasta: true, pastaManual: true } });
+  const colador = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+  clientes.sort((a, b) => colador.compare(a.nome, b.nome));
+  if (!raiz) return { raiz: null, pastasLivres: [], clientesSemPasta: [], vinculados: [] };
+
+  const usadas = new Set(clientes.map((c) => c.pasta).filter(Boolean));
+  const livres = subpastasDe(raiz).filter((nome) => !usadas.has(nome));
+  const semPasta = clientes.filter((c) => !c.pasta);
+
+  // Pares (pasta, cliente) por semelhança, do mais parecido para o menos.
+  const pares = livres
+    .flatMap((pasta) => semPasta.map((c) => ({ pasta, clienteId: c.id, nota: semelhancaDeNomes(pasta, c.nome) })))
+    .filter((p) => p.nota >= 0.6)
+    .sort((a, b) => b.nota - a.nota);
+  const sugestao = new Map<string, string>();
+  const clientesUsados = new Set<string>();
+  for (const par of pares) {
+    if (sugestao.has(par.pasta) || clientesUsados.has(par.clienteId)) continue;
+    sugestao.set(par.pasta, par.clienteId);
+    clientesUsados.add(par.clienteId);
+  }
+
+  return {
+    raiz,
+    pastasLivres: livres.map((pasta) => ({ pasta, clienteId: sugestao.get(pasta) ?? null })),
+    clientesSemPasta: semPasta.map(({ id, nome }) => ({ id, nome })),
+    vinculados: clientes
+      .filter((c) => c.pasta)
+      .map((c) => ({ id: c.id, nome: c.nome, pasta: c.pasta!, manual: c.pastaManual, existe: existsSync(path.join(raiz, c.pasta!)) })),
+  };
+}
+
+/**
+ * Pastas do OneDrive deste Mac (até dois níveis), para escolher a pasta do
+ * Escritório sem digitar o caminho.
+ */
+export function pastasDoOneDrive(): { caminho: string; rotulo: string }[] {
+  const cloud = path.join(os.homedir(), "Library", "CloudStorage");
+  try {
+    if (!existsSync(cloud)) return [];
+    const saida: { caminho: string; rotulo: string }[] = [];
+    for (const conta of readdirSync(cloud).filter((n) => n.startsWith("OneDrive"))) {
+      const raiz = path.join(cloud, conta);
+      for (const nivel1 of subpastasDe(raiz)) {
+        saida.push({ caminho: path.join(raiz, nivel1), rotulo: `OneDrive / ${nivel1}` });
+        for (const nivel2 of subpastasDe(path.join(raiz, nivel1))) {
+          saida.push({ caminho: path.join(raiz, nivel1, nivel2), rotulo: `OneDrive / ${nivel1} / ${nivel2}` });
+        }
+      }
+    }
+    return saida.slice(0, 400);
+  } catch {
+    return [];
+  }
 }

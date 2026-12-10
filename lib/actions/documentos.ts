@@ -13,7 +13,9 @@ import {
   caminhoDentroDaRaiz,
   garantirPastaDe,
   nomeLivre,
+  raizEscritorio,
   sincronizarTodasAsPastas,
+  subpastasDe,
   type AlvoPasta,
 } from "@/lib/pastas";
 
@@ -47,34 +49,112 @@ export async function salvarConfiguracaoPastas(formData: FormData) {
     });
   }
 
+  const anterior = await raizEscritorio();
   await prisma.configuracaoPastas.upsert({
     where: { id: 1 },
     create: { id: 1, caminho },
     update: { caminho },
   });
-  const resumo = await sincronizarTodasAsPastas();
+  // Pasta trocada: os vínculos antigos apontavam para outra raiz.
+  if (anterior && path.resolve(anterior) !== path.resolve(caminho)) {
+    await prisma.cliente.updateMany({ data: { pasta: null, pastaManual: false } });
+    await prisma.processo.updateMany({ data: { pasta: null, pastaManual: false } });
+    await prisma.processoAdministrativo.updateMany({ data: { pasta: null, pastaManual: false } });
+  }
+  const resumo = await sincronizarTodasAsPastas(formData.get("criarFaltantes") === "on");
   revalidatePath("/", "layout");
-  redirecionarConfiguracoes({ pastas: "ok", ...resumo });
+  redirect(`/configuracoes/pastas?${new URLSearchParams(Object.entries({ ok: "1", ...resumo }).map(([k, v]) => [k, String(v)]))}`);
 }
 
 export async function sincronizarPastasAgora() {
-  const resumo = await sincronizarTodasAsPastas();
+  const resumo = await sincronizarTodasAsPastas(true);
   revalidatePath("/", "layout");
-  redirecionarConfiguracoes({ pastas: "ok", ...resumo });
+  redirect(`/configuracoes/pastas?${new URLSearchParams(Object.entries({ ok: "1", ...resumo }).map(([k, v]) => [k, String(v)]))}`);
 }
 
-/** Envia arquivos para uma subpasta do cliente/processo, sem sobrescrever os que já existem. */
-export async function enviarDocumentos(alvo: AlvoPasta, formData: FormData) {
-  const subpasta = (formData.get("subpasta") ?? "").toString();
-  const permitidas: readonly string[] = alvo.tipo === "cliente" ? SUBPASTAS_CLIENTE : SUBPASTAS_PROCESSO;
-  if (!permitidas.includes(subpasta)) throw new Error("Escolha a pasta de destino.");
+/** Pasta escolhida precisa existir dentro de `pai` (só o nome, sem caminho). */
+function nomeDeSubpastaValido(pai: string, nome: string): boolean {
+  return Boolean(nome) && !nome.includes("/") && !nome.includes("\\") && nome !== ".." && subpastasDe(pai).includes(nome);
+}
 
+/** Tela "Vincular pastas": grava os pares pasta → cliente escolhidos. */
+export async function salvarVinculos(formData: FormData) {
+  const raiz = await raizEscritorio();
+  if (!raiz) redirect("/configuracoes#pastas");
+  let vinculados = 0;
+  for (const [campo, valor] of formData.entries()) {
+    if (!campo.startsWith("pasta:") || !valor) continue;
+    const pasta = campo.slice("pasta:".length);
+    if (!nomeDeSubpastaValido(raiz, pasta)) continue;
+    const ocupada = await prisma.cliente.findFirst({ where: { pasta }, select: { id: true } });
+    if (ocupada) continue;
+    await prisma.cliente.update({ where: { id: valor.toString() }, data: { pasta, pastaManual: true } });
+    vinculados += 1;
+  }
+  // Com os clientes ligados, procura as pastas dos processos pelo número.
+  await sincronizarTodasAsPastas(false);
+  revalidatePath("/", "layout");
+  redirect(`/configuracoes/pastas?salvos=${vinculados}`);
+}
+
+/** Desfaz o vínculo de um cliente (a pasta no OneDrive fica como está). */
+export async function desvincularPastaCliente(clienteId: string) {
+  await prisma.cliente.update({ where: { id: clienteId }, data: { pasta: null, pastaManual: false } });
+  await prisma.processo.updateMany({ where: { clienteId }, data: { pasta: null, pastaManual: false } });
+  await prisma.processoAdministrativo.updateMany({ where: { clienteId }, data: { pasta: null, pastaManual: false } });
+  revalidatePath("/", "layout");
+}
+
+/** Liga o cliente ou processo a uma pasta que já existe. */
+export async function vincularPastaExistente(alvo: AlvoPasta, formData: FormData) {
+  const nome = (formData.get("pasta") ?? "").toString();
+  const raiz = await raizEscritorio();
+  if (!raiz) return;
+  if (alvo.tipo === "cliente") {
+    if (!nomeDeSubpastaValido(raiz, nome)) return;
+    if (await prisma.cliente.findFirst({ where: { pasta: nome, id: { not: alvo.id } } })) return;
+    await prisma.cliente.update({ where: { id: alvo.id }, data: { pasta: nome, pastaManual: true } });
+  } else {
+    const processo =
+      alvo.tipo === "processo"
+        ? await prisma.processo.findUnique({ where: { id: alvo.id }, select: { clienteId: true } })
+        : await prisma.processoAdministrativo.findUnique({ where: { id: alvo.id }, select: { clienteId: true } });
+    if (!processo) return;
+    const pastaCliente = await garantirPastaDe({ tipo: "cliente", id: processo.clienteId }, false);
+    if (!pastaCliente || !nomeDeSubpastaValido(pastaCliente, nome)) return;
+    if (alvo.tipo === "processo") {
+      await prisma.processo.update({ where: { id: alvo.id }, data: { pasta: nome, pastaManual: true } });
+    } else {
+      await prisma.processoAdministrativo.update({ where: { id: alvo.id }, data: { pasta: nome, pastaManual: true } });
+    }
+  }
+  revalidatePath(caminhoDaTela(alvo));
+}
+
+/** Cria a pasta padrão do cliente/processo (quando não há uma existente para ligar). */
+export async function criarPastaDe(alvo: AlvoPasta) {
+  await garantirPastaDe(alvo, true);
+  revalidatePath(caminhoDaTela(alvo));
+}
+
+/**
+ * Envia arquivos para a pasta do cliente/processo ("" = a própria pasta) ou
+ * para uma de suas subpastas, sem sobrescrever os que já existem.
+ */
+export async function enviarDocumentos(alvo: AlvoPasta, formData: FormData) {
+  const escolhida = (formData.get("subpasta") ?? "").toString();
+  const subpasta = escolhida === "." ? "" : escolhida;
   const arquivos = formData.getAll("arquivos").filter((a): a is File => a instanceof File && a.size > 0);
   if (arquivos.length === 0) throw new Error("Escolha ao menos um arquivo.");
 
-  const pasta = await garantirPastaDe(alvo);
+  const pasta = await garantirPastaDe(alvo, true);
   if (!pasta) throw new Error("A pasta do Escritório não está configurada (Configurações → Pasta do Escritório).");
-  const destino = path.join(pasta, subpasta);
+  // Destino: a própria pasta, uma subpasta existente ou uma das subpastas padrão.
+  const padrao: readonly string[] = [...SUBPASTAS_CLIENTE, ...SUBPASTAS_PROCESSO];
+  if (subpasta && !nomeDeSubpastaValido(pasta, subpasta) && !padrao.includes(subpasta)) {
+    throw new Error("Pasta de destino inválida.");
+  }
+  const destino = subpasta ? path.join(pasta, subpasta) : pasta;
   await mkdir(destino, { recursive: true });
   for (const arquivo of arquivos) {
     await writeFile(nomeLivre(destino, arquivo.name || "documento"), Buffer.from(await arquivo.arrayBuffer()));

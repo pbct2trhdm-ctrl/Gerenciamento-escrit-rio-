@@ -45,8 +45,8 @@ export function EnviarDocumentosForm({
           Guardar em…
         </option>
         {subpastas.map((s) => (
-          <option key={s} value={s}>
-            {s}
+          <option key={s || "raiz"} value={s || "."}>
+            {s || "Pasta principal"}
           </option>
         ))}
       </select>

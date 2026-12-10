@@ -15,8 +15,10 @@ import { EmptyState } from "@/components/empty-state";
 import { versaoEmUso } from "@/lib/versao";
 import { classeCard, classeTituloPagina, classeTituloSecao, classeBotaoPrimario, classeBotaoSecundario } from "@/lib/estilos";
 import { BotaoEnvio } from "@/components/botao-envio";
-import { salvarConfiguracaoPastas, sincronizarPastasAgora } from "@/lib/actions/documentos";
-import { sugerirRaiz } from "@/lib/pastas";
+import { salvarConfiguracaoPastas } from "@/lib/actions/documentos";
+import { sugerirRaiz, pastasDoOneDrive } from "@/lib/pastas";
+import { SeletorPastaOneDrive } from "@/components/seletor-pasta-onedrive";
+import Link from "next/link";
 
 export default async function ConfiguracoesPage({
   searchParams,
@@ -24,6 +26,7 @@ export default async function ConfiguracoesPage({
   searchParams: Promise<{ pastas?: string; motivo?: string; clientes?: string; processos?: string; copiados?: string; falhas?: string }>;
 }) {
   const retornoPastas = await searchParams;
+  const pastasOneDrive = pastasDoOneDrive();
   const [configuracao, notificacoes, configuracaoPublicacoes, configuracaoPastas] = await Promise.all([
     prisma.configuracaoNotificacao.findUnique({ where: { id: 1 } }),
     prisma.notificacao.findMany({
@@ -67,56 +70,58 @@ export default async function ConfiguracoesPage({
         />
       </div>
 
-      <h2 id="pastas" className={`${classeTituloSecao} mb-3 scroll-mt-6`}>Pasta do Escritório</h2>
+      <h2 id="pastas" className={`${classeTituloSecao} mb-3 scroll-mt-6`}>Pasta do Escritório (OneDrive)</h2>
       <p className="text-sm text-texto-secundario mb-4">
-        Cada cliente ganha uma pasta (Documentos pessoais, Contratos e honorários) e, dentro
-        dela, uma pasta por processo (Petições, Documentos do processo, Decisões e sentenças,
-        Atualizações ao cliente). Os anexos enviados ao sistema também são copiados para lá.
-        No OneDrive, os arquivos ficam no Finder e na nuvem.
+        Escolha a pasta do OneDrive onde ficam as pastas dos seus clientes. Se ela já tiver pastas de
+        clientes, o sistema as usa como estão (sem renomear nem mover) e você confirma em
+        &quot;Vincular pastas&quot; qual pasta é de qual cliente. Os documentos passam a aparecer na
+        ficha de cada cliente e processo.
       </p>
-      {retornoPastas.pastas === "ok" && (
-        <div className="mb-4 rounded-lg border border-tranquilo/30 bg-tranquilo-fundo px-4 py-3 text-sm text-tranquilo">
-          Pastas prontas: {retornoPastas.clientes} cliente(s) e {retornoPastas.processos} processo(s).{" "}
-          {Number(retornoPastas.copiados ?? 0) > 0
-            ? `${retornoPastas.copiados} arquivo(s) já anexado(s) no sistema copiado(s) para as pastas.`
-            : "Nenhum arquivo novo para copiar."}
-          {Number(retornoPastas.falhas ?? 0) > 0 && ` ${retornoPastas.falhas} pasta(s) não puderam ser criadas — veja o log.`}
-        </div>
-      )}
       {retornoPastas.pastas === "erro" && (
         <div className="mb-4 rounded-lg border border-critico/30 bg-critico-fundo px-4 py-3 text-sm text-critico">
           {retornoPastas.motivo}
         </div>
       )}
-      <div className={`${classeCard} mb-10`}>
+      <div className={`${classeCard} mb-10 space-y-4`}>
         <form action={salvarConfiguracaoPastas} className="space-y-3">
-          <label htmlFor="caminho-pastas" className="block text-sm font-medium">
-            Caminho da pasta
-          </label>
-          <input
-            id="caminho-pastas"
-            name="caminho"
-            required
-            defaultValue={configuracaoPastas?.caminho ?? sugerirRaiz()}
-            className="w-full rounded-lg border border-slate-300 bg-superficie px-3 py-2 font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-accent"
-          />
-          <p className="text-xs text-texto-secundario">
-            {configuracaoPastas?.caminho
-              ? "Para trocar de lugar, mova a pasta no Finder e informe aqui o novo caminho."
-              : "Sugestão: pasta \"Escritório\" dentro do seu OneDrive. Ao salvar, o sistema cria as pastas de todos os clientes e processos já cadastrados."}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <BotaoEnvio className={classeBotaoPrimario} textoAguardando="Criando as pastas…">
-              {configuracaoPastas?.caminho ? "Salvar" : "Salvar e criar as pastas"}
-            </BotaoEnvio>
+          {pastasOneDrive.length > 0 && (
+            <SeletorPastaOneDrive pastas={pastasOneDrive} atual={configuracaoPastas?.caminho ?? null} />
+          )}
+          <div>
+            <label htmlFor="caminho-pastas" className="block text-sm font-medium">
+              Caminho da pasta
+            </label>
+            <input
+              id="caminho-pastas"
+              name="caminho"
+              required
+              defaultValue={configuracaoPastas?.caminho ?? sugerirRaiz()}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-superficie px-3 py-2 font-mono text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-accent"
+            />
+            <p className="mt-1 text-xs text-texto-secundario">
+              Para colar o caminho: no Finder, clique na pasta, aperte <kbd>⌥ Option</kbd> + <kbd>⌘ Command</kbd> +{" "}
+              <kbd>C</kbd> e cole aqui.
+            </p>
           </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="criarFaltantes" defaultChecked={false} className="mt-0.5" />
+            <span>
+              Criar agora pastas para os clientes que não tiverem uma
+              <span className="block text-xs text-texto-secundario">
+                Deixe desmarcado para primeiro ligar as pastas que já existem.
+              </span>
+            </span>
+          </label>
+          <BotaoEnvio className={classeBotaoPrimario} textoAguardando="Lendo as pastas…">
+            Salvar e ver as pastas
+          </BotaoEnvio>
         </form>
         {configuracaoPastas?.caminho && (
-          <form action={sincronizarPastasAgora} className="mt-3 border-t border-slate-100 pt-3">
-            <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Atualizando…">
-              Recriar pastas que faltam e copiar anexos
-            </BotaoEnvio>
-          </form>
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            <Link href="/configuracoes/pastas" className={classeBotaoSecundario}>
+              Vincular pastas aos clientes
+            </Link>
+          </div>
         )}
       </div>
 

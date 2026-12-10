@@ -2,14 +2,13 @@ import Link from "next/link";
 import path from "path";
 import {
   listarDocumentos,
-  SUBPASTAS_CLIENTE,
-  SUBPASTAS_PROCESSO,
   type AlvoPasta,
   type ArquivoListado,
 } from "@/lib/pastas";
-import { abrirNoMac, enviarDocumentos } from "@/lib/actions/documentos";
+import { abrirNoMac, criarPastaDe, enviarDocumentos, vincularPastaExistente } from "@/lib/actions/documentos";
+import { BotaoEnvio } from "@/components/botao-envio";
 import { EnviarDocumentosForm } from "@/components/enviar-documentos-form";
-import { classeBotaoSecundario, classeTituloSecao } from "@/lib/estilos";
+import { classeBotaoPrimario, classeBotaoSecundario, classeInputAuto, classeTituloSecao } from "@/lib/estilos";
 
 const DATA_CURTA = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -73,7 +72,7 @@ function LinhaArquivo({ arquivo }: { arquivo: ArquivoListado }) {
  */
 export async function SecaoDocumentos({ alvo }: { alvo: AlvoPasta }) {
   const documentos = await listarDocumentos(alvo);
-  const subpastas = alvo.tipo === "cliente" ? SUBPASTAS_CLIENTE : SUBPASTAS_PROCESSO;
+  const ehCliente = alvo.tipo === "cliente";
 
   return (
     <section id="documentos" className="scroll-mt-6">
@@ -98,12 +97,68 @@ export async function SecaoDocumentos({ alvo }: { alvo: AlvoPasta }) {
         </p>
       ) : documentos.situacao === "erro" ? (
         <p className="rounded-lg border border-critico/30 bg-critico-fundo px-4 py-3 text-sm text-critico">{documentos.mensagem}</p>
+      ) : documentos.situacao === "sem_pasta" ? (
+        <div className="space-y-3 rounded-2xl border border-dashed border-slate-300 bg-superficie/60 px-4 py-4 text-sm">
+          {documentos.clienteSemPasta ? (
+            <p className="text-texto-secundario">
+              O cliente deste processo ainda não tem pasta. Vincule a pasta do cliente na ficha dele ou em{" "}
+              <Link href="/configuracoes/pastas" className="text-accent underline">
+                Vincular pastas
+              </Link>
+              .
+            </p>
+          ) : (
+            <>
+              <p className="text-texto-secundario">
+                {ehCliente
+                  ? "Este cliente ainda não está ligado a uma pasta do OneDrive."
+                  : "Não encontrei a pasta deste processo dentro da pasta do cliente (procuro pelo número)."}
+              </p>
+              {documentos.opcoes.length > 0 && (
+                <form action={vincularPastaExistente.bind(null, alvo)} className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="pasta-existente" className="sr-only">
+                    Pasta existente
+                  </label>
+                  <select
+                    id="pasta-existente"
+                    name="pasta"
+                    required
+                    defaultValue={documentos.opcoes.find((o) => o.sugerida)?.nome ?? ""}
+                    className={`${classeInputAuto} min-w-0 flex-1`}
+                  >
+                    <option value="" disabled>
+                      Escolher uma pasta que já existe…
+                    </option>
+                    {documentos.opcoes.map((o) => (
+                      <option key={o.nome} value={o.nome}>
+                        {o.nome}
+                        {o.sugerida ? " (sugerida)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <BotaoEnvio className={classeBotaoPrimario} textoAguardando="Vinculando…">
+                    Usar esta pasta
+                  </BotaoEnvio>
+                </form>
+              )}
+              <form action={criarPastaDe.bind(null, alvo)}>
+                <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Criando…">
+                  {documentos.opcoes.length > 0 ? "Ou criar uma pasta nova" : "Criar a pasta"}
+                </BotaoEnvio>
+              </form>
+            </>
+          )}
+        </div>
       ) : (
         <div className="space-y-4">
           <p className="truncate text-xs text-texto-secundario" title={documentos.pastaRelativa}>
-            📁 Escritório / {documentos.pastaRelativa.split(path.sep).join(" / ")}
+            📁 {documentos.pastaRelativa.split(path.sep).join(" / ")}
+            {documentos.manual && " · pasta do seu OneDrive, usada como está"}
           </p>
-          <EnviarDocumentosForm subpastas={subpastas} action={enviarDocumentos.bind(null, alvo)} />
+          <EnviarDocumentosForm subpastas={documentos.destinos} action={enviarDocumentos.bind(null, alvo)} />
+          {documentos.grupos.length === 0 && (
+            <p className="text-sm text-texto-secundario">A pasta está vazia.</p>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-2">
             {documentos.grupos.map((grupo) => (

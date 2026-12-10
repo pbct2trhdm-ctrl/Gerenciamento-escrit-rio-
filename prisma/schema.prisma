@@ -343,6 +343,8 @@ model Cliente {
   criadoEm     DateTime    @default(now())
   /// Pasta do cliente dentro da pasta do Escritório (caminho relativo a ela).
   pasta        String?
+  /// Pasta já existente, ligada pelo advogado: o sistema não renomeia nem cria subpastas nela.
+  pastaManual  Boolean     @default(false)
   processos    Processo[]
   processosAdministrativos ProcessoAdministrativo[]
   compromissos Compromisso[]
@@ -367,6 +369,7 @@ model Processo {
   criadoEm        DateTime       @default(now())
   /// Pasta do processo dentro da pasta do Escritório (caminho relativo a ela).
   pasta           String?
+  pastaManual     Boolean        @default(false)
   prazos          Prazo[]
   andamentos              Andamento[]
   recursos                Recurso[]
@@ -565,6 +568,7 @@ model ProcessoAdministrativo {
   criadoEm           DateTime                     @default(now())
   /// Pasta do processo dentro da pasta do Escritório (caminho relativo a ela).
   pasta              String?
+  pastaManual        Boolean                      @default(false)
   andamentos         Andamento[]
   recursos           RecursoAdministrativo[]
   atualizacoesCliente AtualizacaoCliente[]
