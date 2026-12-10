@@ -39,9 +39,16 @@ const apagar = db.transaction(() => {
     const { changes } = db.prepare(`DELETE FROM "${tabela}"`).run();
     if (changes) console.log(`  • ${tabela}: ${changes} registro(s) apagado(s)`);
   }
-  // Marcas de "já enviado hoje" que apontavam para o conteúdo antigo.
-  db.prepare(`UPDATE "ConfiguracaoNotificacao" SET agendaEnviadaEm = NULL`).run();
-  db.prepare(`UPDATE "ConfiguracaoDatajud" SET ultimaExecucao = NULL, ultimoErro = NULL`).run();
+  // Marcas de "já enviado hoje" que apontavam para o conteúdo antigo
+  // (só se a tabela/coluna existir — o banco pode estar numa versão anterior).
+  const existe = (tabela, coluna) =>
+    db.prepare(`SELECT 1 FROM pragma_table_info(?) WHERE name = ?`).get(tabela, coluna) !== undefined;
+  if (existe("ConfiguracaoNotificacao", "agendaEnviadaEm")) {
+    db.prepare(`UPDATE "ConfiguracaoNotificacao" SET agendaEnviadaEm = NULL`).run();
+  }
+  if (existe("ConfiguracaoDatajud", "ultimaExecucao")) {
+    db.prepare(`UPDATE "ConfiguracaoDatajud" SET ultimaExecucao = NULL, ultimoErro = NULL`).run();
+  }
 });
 apagar();
 db.pragma("foreign_keys = ON");

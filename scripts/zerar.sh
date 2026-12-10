@@ -28,6 +28,9 @@ if [[ "$resposta" != "APAGAR TUDO" ]]; then
 fi
 
 echo
+echo "• Conferindo se o banco de dados está na versão atual…"
+npx prisma migrate deploy >/dev/null
+
 echo "• Fazendo o backup antes de apagar…"
 set +e
 node scripts/backup.mjs
@@ -41,6 +44,20 @@ fi
 
 PLIST="$HOME/Library/LaunchAgents/com.pastanamota.app.plist"
 SERVICO=0
+
+# Religa o sistema ao sair, mesmo se algo der errado no meio.
+religar() {
+  if [[ $SERVICO -eq 1 ]]; then
+    echo "• Ligando o sistema de novo…"
+    launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+    for _ in $(seq 1 30); do
+      if curl -fsS -o /dev/null http://localhost:3000 2>/dev/null; then break; fi
+      sleep 2
+    done
+  fi
+}
+trap religar EXIT
+
 if [[ "$(uname)" == "Darwin" && -f "$PLIST" ]]; then
   SERVICO=1
   echo "• Parando o sistema durante a limpeza…"
@@ -50,15 +67,6 @@ fi
 
 echo "• Apagando o conteúdo…"
 node scripts/zerar-dados.mjs
-
-if [[ $SERVICO -eq 1 ]]; then
-  echo "• Ligando o sistema de novo…"
-  launchctl bootstrap "gui/$(id -u)" "$PLIST"
-  for _ in $(seq 1 30); do
-    if curl -fsS -o /dev/null http://localhost:3000 2>/dev/null; then break; fi
-    sleep 2
-  done
-fi
 
 cat <<'FIM'
 
