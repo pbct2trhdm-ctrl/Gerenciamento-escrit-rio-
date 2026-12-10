@@ -1,4 +1,5 @@
 import { verificarEImportarPublicacoes } from "@/lib/publicacoes";
+import { verificarDatajud } from "@/lib/datajud";
 
 /**
  * Endpoint interno chamado periodicamente por um agendador do sistema
@@ -22,5 +23,10 @@ export async function GET(request: Request) {
   }
 
   const resumo = await verificarEImportarPublicacoes();
-  return Response.json(resumo);
+  // Na mesma rotina: andamentos dos processos pelo DataJud (cada processo no máximo 1 vez a cada 20 h).
+  const datajud = await verificarDatajud().catch((erro) => ({
+    executado: false,
+    motivo: erro instanceof Error ? erro.message : "erro desconhecido",
+  }));
+  return Response.json({ ...resumo, datajud });
 }

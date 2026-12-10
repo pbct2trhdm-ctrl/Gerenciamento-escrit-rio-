@@ -44,6 +44,7 @@ import { LinkVoltar } from "@/components/link-voltar";
 import { SecaoAtualizacoesCliente } from "@/components/secao-atualizacoes-cliente";
 import { AbasProcesso, type AbaProcesso } from "@/components/abas-processo";
 import { MenuMaisAcoes } from "@/components/menu-mais-acoes";
+import { consultarDatajudAgora } from "@/lib/actions/datajud";
 import { SecaoDocumentos } from "@/components/secao-documentos";
 import { tituloPrazo } from "@/lib/exibicao-prazo";
 import {
@@ -399,6 +400,25 @@ export default async function ProcessoDetalhePage({
             Registrar andamento
           </Link>
         </div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-borda-suave bg-superficie px-4 py-2.5 text-sm">
+          <span className={processo.datajudErro ? "text-critico" : "text-texto-secundario"}>
+            <strong className="font-semibold text-texto-principal">DataJud (CNJ):</strong>{" "}
+            {processo.datajudErro
+              ? processo.datajudErro
+              : processo.datajudConsultadoEm
+                ? `consultado em ${processo.datajudConsultadoEm.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}${
+                    processo.datajudUltimoMovimento
+                      ? ` · última movimentação em ${formatarData(processo.datajudUltimoMovimento)}`
+                      : ""
+                  }`
+                : "ainda não consultado — a consulta automática roda junto com a busca de publicações."}
+          </span>
+          <form action={consultarDatajudAgora.bind(null, processo.id)}>
+            <BotaoEnvio className={`${classeBotaoSecundario} !py-1 text-xs`} textoAguardando="Consultando…">
+              Consultar agora
+            </BotaoEnvio>
+          </form>
+        </div>
 
         {processo.andamentos.length === 0 ? (
           <EmptyState
@@ -419,6 +439,11 @@ export default async function ProcessoDetalhePage({
                       <span className={classeBadgeNeutro}>
                         {LABEL_TIPO_ANDAMENTO[andamento.tipo]}
                       </span>
+                      {andamento.origem === "DATAJUD" && (
+                        <span className="inline-flex items-center rounded-full border border-accent/30 bg-reuniao-fundo px-2 py-0.5 text-xs font-medium text-accent">
+                          DataJud
+                        </span>
+                      )}
                       {andamentosComPrazoGerado.has(andamento.id) && (
                         <span className={classeBadgeNeutro}>Prazo gerado</span>
                       )}

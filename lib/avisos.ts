@@ -25,7 +25,7 @@ const plural = (n: number, singular: string, pluralTexto: string) => `${n} ${n =
 
 export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvisos> {
   const hoje = diaDeIso(hojeIso(agora))!;
-  const [prazos, publicacoesNovas, semPrazo, agenda, parcelas, alvaras, djen, aRecalcular] = await Promise.all([
+  const [prazos, publicacoesNovas, semPrazo, agenda, parcelas, alvaras, djen, aRecalcular, movimentacoes] = await Promise.all([
     prisma.prazo.findMany({ where: { status: "PENDENTE" }, select: { dataFinal: true, tipo: true, aConferir: true } }),
     prisma.publicacao.count({ where: { lida: false } }),
     prisma.publicacao.count({ where: { prazoADefinir: true } }),
@@ -34,6 +34,7 @@ export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvi
     prisma.alvara.findMany({ where: { status: "AGUARDANDO_REPASSE" }, select: { dataRecebimento: true } }),
     prisma.configuracaoPublicacoes.findUnique({ where: { id: 1 }, select: { ultimoErro: true, ultimoErroEm: true } }),
     prazosParaRecalcular().then((l) => l.length),
+    prisma.andamento.count({ where: { origem: "DATAJUD", criadoEm: { gte: new Date(agora.getTime() - 2 * 86_400_000) } } }),
   ]);
 
   const dias = prazos.map((p) => ({ ...p, dias: diasRestantes(p.dataFinal, agora) }));
@@ -77,6 +78,13 @@ export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvi
     titulo: plural(semPrazo, "publicação sem prazo identificado", "publicações sem prazo identificado"),
     detalhe: "Defina o prazo ou marque que não abre prazo",
     href: "/",
+  });
+  incluir(movimentacoes > 0, {
+    chave: "datajud",
+    nivel: "info",
+    titulo: plural(movimentacoes, "movimentação nova no DataJud", "movimentações novas no DataJud"),
+    detalhe: "Nos últimos 2 dias",
+    href: "/movimentacoes",
   });
   incluir(publicacoesNovas > 0, { chave: "publicacoes", nivel: "atencao", titulo: plural(publicacoesNovas, "publicação nova", "publicações novas"), href: "/publicacoes" });
   incluir(parcelasAtrasadas > 0, { chave: "parcelas", nivel: "atencao", titulo: plural(parcelasAtrasadas, "parcela em atraso", "parcelas em atraso"), href: "/financeiro/honorarios" });

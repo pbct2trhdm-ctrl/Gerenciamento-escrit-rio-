@@ -370,6 +370,10 @@ model Processo {
   /// Pasta do processo dentro da pasta do Escritório (caminho relativo a ela).
   pasta           String?
   pastaManual     Boolean        @default(false)
+  /// Consulta automática ao DataJud (lib/datajud.ts).
+  datajudConsultadoEm    DateTime?
+  datajudUltimoMovimento DateTime?
+  datajudErro            String?
   prazos          Prazo[]
   andamentos              Andamento[]
   recursos                Recurso[]
@@ -523,6 +527,10 @@ model Andamento {
   recursoAdministrativoId String?
   recursoAdministrativo   RecursoAdministrativo? @relation(fields: [recursoAdministrativoId], references: [id], onDelete: SetNull)
   criadoEm        DateTime      @default(now())
+  /// Movimentação importada de fora (ex.: "datajud:<processo>:<data>:<código>"); evita importar duas vezes.
+  chaveExterna    String?       @unique
+  /// "DATAJUD" quando veio da consulta automática ao DataJud (CNJ).
+  origem          String?
   prazosGerados   Prazo[]
   atualizacaoCliente AtualizacaoCliente?
 }
@@ -801,4 +809,15 @@ model FeriadoLocal {
   /// Ex.: "TJPA", "Pará", "Belém".
   abrangencia String?
   criadoEm    DateTime @default(now())
+}
+
+/// Consulta automática dos processos no DataJud (API pública do CNJ).
+model ConfiguracaoDatajud {
+  id             Int       @id @default(1)
+  ativo          Boolean   @default(true)
+  /// Chave pública publicada pelo CNJ (datajud-wiki.cnj.jus.br/api-publica/acesso).
+  chave          String?
+  ultimaExecucao DateTime?
+  ultimoErro     String?
+  atualizadoEm   DateTime  @updatedAt
 }

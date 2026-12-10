@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { SecaoDatajud } from "@/components/secao-datajud";
 import { SecaoFeriados } from "@/components/secao-feriados";
 import {
   LABEL_STATUS_NOTIFICACAO,
@@ -24,7 +25,7 @@ import Link from "next/link";
 export default async function ConfiguracoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pastas?: string; motivo?: string; clientes?: string; processos?: string; copiados?: string; falhas?: string }>;
+  searchParams: Promise<{ pastas?: string; motivo?: string; clientes?: string; processos?: string; copiados?: string; falhas?: string; datajud?: string; consultados?: string; importados?: string }>;
 }) {
   const retornoPastas = await searchParams;
   const pastasOneDrive = pastasDoOneDrive();
@@ -127,6 +128,8 @@ export default async function ConfiguracoesPage({
           </div>
         )}
       </div>
+
+      <SecaoDatajud retorno={retornoPastas} />
 
       <h2 className={`${classeTituloSecao} mb-3`}>Atualizações ao cliente</h2>
       <p className="text-sm text-texto-secundario mb-4">
