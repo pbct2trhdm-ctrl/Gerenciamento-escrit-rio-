@@ -135,6 +135,10 @@ O modelo de dados não possui campos de usuário/autenticação, mas foi desenha
 
 `npm run zerar` pede confirmação por escrito ("APAGAR TUDO"), faz um backup completo (`npm run backup`) e só então apaga clientes, processos, prazos, andamentos, publicações, agenda, cronogramas, atualizações ao cliente, financeiro e os anexos internos (`storage/anexos`). Mantém as configurações (WhatsApp, DJEN, pasta do OneDrive, DataJud, feriados locais) e não toca nas pastas do OneDrive. Se o sistema roda como serviço, ele é parado durante a limpeza e religado no fim — ver `scripts/zerar.sh`.
 
+## Site do escritório (`site/`)
+
+Página pública do escritório (HTML/CSS/JS puros, sem build), adaptada da landing do Rito: áreas Previdenciário, Direito Bancário e Tributário, apresentação, "como funciona", dúvidas, contato e política de privacidade (LGPD). Conteúdo informativo, sem promessa de resultado nem preço (Provimento 205/2021). Dados de contato em `site/config.js`; o formulário monta a mensagem e abre o WhatsApp do escritório (nada é guardado em servidor). Publicação: Cloudflare Pages ligado ao repositório, pasta `site` — ver `site/README.md`.
+
 ## Créditos
 
 Partes adaptadas do [Rito](https://github.com/matheusmongarde/rito) (licença MIT) — ver `AVISOS-DE-TERCEIROS.md`.
