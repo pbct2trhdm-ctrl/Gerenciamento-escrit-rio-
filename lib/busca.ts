@@ -48,7 +48,7 @@ export async function buscarGeral(consulta: string, limitePorTipo = 6): Promise<
         nome: true,
         cpfCnpj: true,
         telefone: true,
-        _count: { select: { processos: true } },
+        _count: { select: { processos: true, processosCompartilhados: true } },
       },
     }),
     prisma.processo.findMany({
@@ -59,6 +59,7 @@ export async function buscarGeral(consulta: string, limitePorTipo = 6): Promise<
         vara: true,
         comarca: true,
         cliente: { select: { nome: true } },
+        outrosClientes: { select: { cliente: { select: { nome: true } } } },
       },
     }),
     prisma.processoAdministrativo.findMany({
@@ -81,6 +82,7 @@ export async function buscarGeral(consulta: string, limitePorTipo = 6): Promise<
           numeroBate(p.numeroProcesso) ||
           contem(p.numeroProcesso) ||
           contem(p.cliente.nome) ||
+          p.outrosClientes.some((o) => contem(o.cliente.nome)) ||
           contem(p.vara) ||
           contem(p.comarca)
       )
@@ -88,7 +90,9 @@ export async function buscarGeral(consulta: string, limitePorTipo = 6): Promise<
       .map((p) => ({
         tipo: "processo" as const,
         titulo: p.numeroProcesso ?? "Processo sem número",
-        detalhe: [p.cliente.nome, LABEL_AREA[p.area], p.vara].filter(Boolean).join(" · "),
+        detalhe: [[p.cliente.nome, ...p.outrosClientes.map((o) => o.cliente.nome)].join(", "), LABEL_AREA[p.area], p.vara]
+          .filter(Boolean)
+          .join(" · "),
         href: `/processos/${p.id}`,
       }))
   );
@@ -100,7 +104,7 @@ export async function buscarGeral(consulta: string, limitePorTipo = 6): Promise<
       .map((c) => ({
         tipo: "cliente" as const,
         titulo: c.nome,
-        detalhe: `${c._count.processos} processo(s)${c.telefone ? ` · ${c.telefone}` : ""}`,
+        detalhe: `${c._count.processos + c._count.processosCompartilhados} processo(s)${c.telefone ? ` · ${c.telefone}` : ""}`,
         href: `/clientes/${c.id}`,
       }))
   );

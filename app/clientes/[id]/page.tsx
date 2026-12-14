@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { incluirOutrosClientes } from "@/lib/clientes-processo";
 import { SecaoDocumentos } from "@/components/secao-documentos";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -34,12 +35,22 @@ export default async function ClienteDetalhePage({
 
   const cliente = await prisma.cliente.findUnique({
     where: { id },
-    include: { processos: { orderBy: { criadoEm: "desc" } } },
+    include: {
+      processos: { orderBy: { criadoEm: "desc" }, include: incluirOutrosClientes },
+      processosCompartilhados: {
+        include: { processo: { include: { cliente: { select: { id: true, nome: true } }, ...incluirOutrosClientes } } },
+      },
+    },
   });
 
   if (!cliente) {
     notFound();
   }
+  // Processos do cliente: os em que é o principal e os compartilhados com outro cliente.
+  const processosDoCliente = [
+    ...cliente.processos.map((p) => ({ ...p, principal: true, nomePrincipal: cliente.nome })),
+    ...cliente.processosCompartilhados.map(({ processo: p }) => ({ ...p, principal: false, nomePrincipal: p.cliente.nome })),
+  ].sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime());
 
   return (
     <div className="max-w-6xl">
@@ -85,7 +96,7 @@ export default async function ClienteDetalhePage({
         </Link>
       </div>
 
-      {cliente.processos.length === 0 ? (
+      {processosDoCliente.length === 0 ? (
         <EmptyState
           mensagem="Nenhum processo vinculado."
           acaoHref={`/processos/novo?clienteId=${cliente.id}`}
@@ -93,7 +104,7 @@ export default async function ClienteDetalhePage({
         />
       ) : (
         <ul className="space-y-2">
-          {cliente.processos.map((processo) => (
+          {processosDoCliente.map((processo) => (
             <li key={processo.id}>
               <Link href={`/processos/${processo.id}`} className={`block ${classeCardHover}`}>
                 <div className="flex items-center justify-between">
@@ -101,6 +112,14 @@ export default async function ClienteDetalhePage({
                     <p className="font-medium">
                       {processo.numeroProcesso ?? "Sem número"}
                     </p>
+                    {(processo.outrosClientes.length > 0 || !processo.principal) && (
+                      <p className="text-xs text-texto-secundario">
+                        Com{" "}
+                        {[processo.nomePrincipal, ...processo.outrosClientes.map((o) => o.cliente.nome)]
+                          .filter((nome) => nome !== cliente.nome)
+                          .join(", ")}
+                      </p>
+                    )}
                     <p className="text-sm text-texto-secundario">
                       {formatarArea(processo.area, processo.areaOutraDescricao)}
                       {processo.tribunal ? ` · ${LABEL_TRIBUNAL[processo.tribunal]}` : ""} ·{" "}

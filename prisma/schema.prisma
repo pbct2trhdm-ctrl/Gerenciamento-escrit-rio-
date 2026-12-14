@@ -348,6 +348,8 @@ model Cliente {
   processos    Processo[]
   processosAdministrativos ProcessoAdministrativo[]
   compromissos Compromisso[]
+  /// Processos em que este cliente participa sem ser o cliente principal.
+  processosCompartilhados ProcessoCliente[]
 }
 
 model Processo {
@@ -386,6 +388,8 @@ model Processo {
   atualizacoesCliente     AtualizacaoCliente[]
   compromissos            Compromisso[]
   etapasCronograma        EtapaCronograma[]
+  /// Outros clientes do escritório no mesmo processo (mesmo polo); o principal é clienteId.
+  outrosClientes          ProcessoCliente[]
 }
 
 model Prazo {
@@ -841,4 +845,17 @@ model EtapaCronograma {
   criadoEm      DateTime  @default(now())
 
   @@index([processoId, ordem])
+}
+
+/// Cliente adicional de um processo (além do principal, Processo.clienteId).
+/// Todos os clientes do processo ficam no mesmo polo (Processo.poloCliente).
+model ProcessoCliente {
+  processoId String
+  processo   Processo @relation(fields: [processoId], references: [id], onDelete: Cascade)
+  clienteId  String
+  cliente    Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  criadoEm   DateTime @default(now())
+
+  @@id([processoId, clienteId])
+  @@index([clienteId])
 }

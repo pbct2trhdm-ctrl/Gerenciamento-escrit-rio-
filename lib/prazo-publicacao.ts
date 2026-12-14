@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { carregarFeriadosLocais } from "@/lib/feriados";
 import type { PoloProcessual } from "@/app/generated/prisma/client";
-import { classificarDestinatario, fraseAoRedor, inferirPoloCliente } from "@/lib/polo";
+import { classificarDestinatario, fraseAoRedor, inferirPoloCliente, type NomesClientes } from "@/lib/polo";
+import { incluirOutrosClientes, nomesDosClientes } from "@/lib/clientes-processo";
 import {
   calcularDataFinal,
   proximoDiaUtil,
@@ -47,7 +48,7 @@ export function normalizarTexto(texto: string): string {
  * se houver números de dias diferentes no texto (ambíguo — melhor a
  * advogada definir do que o sistema escolher errado).
  */
-export type ContextoCliente = { nomeCliente: string; poloCliente: PoloProcessual | null };
+export type ContextoCliente = { nomeCliente: NomesClientes; poloCliente: PoloProcessual | null };
 
 export type ResultadoIdentificacao =
   | ({ tipo: "prazo" } & PrazoIdentificado)
@@ -142,7 +143,7 @@ async function poloDoCliente(
   processoId: string,
   poloAtual: PoloProcessual | null,
   textoNormalizado: string,
-  nomeCliente: string
+  nomeCliente: NomesClientes
 ): Promise<PoloProcessual | null> {
   if (poloAtual) return poloAtual;
   const inferido = inferirPoloCliente(textoNormalizado, nomeCliente);
@@ -164,7 +165,7 @@ export async function gerarPrazoDaPublicacao(
   const publicacao = await prisma.publicacao.findUnique({
     where: { id: publicacaoId },
     include: {
-      processo: { select: { area: true, poloCliente: true, cliente: { select: { nome: true } } } },
+      processo: { select: { area: true, poloCliente: true, cliente: { select: { nome: true } }, ...incluirOutrosClientes } },
       // A audiência captada da mesma publicação não conta como "prazo já criado".
       prazos: { where: { tipo: { not: "AUDIENCIA" } }, select: { id: true } },
     },
@@ -173,7 +174,7 @@ export async function gerarPrazoDaPublicacao(
     return "ignorado";
   }
 
-  const nomeCliente = publicacao.processo.cliente.nome;
+  const nomeCliente = nomesDosClientes(publicacao.processo);
   const poloCliente = await poloDoCliente(
     publicacao.processoId,
     publicacao.processo.poloCliente,
@@ -244,7 +245,7 @@ export async function gerarPrazoDaPublicacao(
 export async function revisarPrazosGeradosDoProcesso(processoId: string): Promise<number> {
   const processo = await prisma.processo.findUnique({
     where: { id: processoId },
-    select: { poloCliente: true, cliente: { select: { nome: true } } },
+    select: { poloCliente: true, cliente: { select: { nome: true } }, ...incluirOutrosClientes },
   });
   if (!processo?.poloCliente) return 0;
 
@@ -257,7 +258,7 @@ export async function revisarPrazosGeradosDoProcesso(processoId: string): Promis
   for (const prazo of prazos) {
     if (!prazo.origemPublicacao) continue;
     const r = identificarPrazoNoTexto(prazo.origemPublicacao.textoPublicacao, {
-      nomeCliente: processo.cliente.nome,
+      nomeCliente: nomesDosClientes(processo),
       poloCliente: processo.poloCliente,
     });
     if (r?.tipo !== "parte_contraria") continue;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { incluirOutrosClientes, nomesDosClientes } from "@/lib/clientes-processo";
 import { prisma } from "@/lib/prisma";
 import {
   LABEL_AREA,
@@ -44,6 +45,7 @@ export default async function ProcessosPage({
     where.OR = [
       { numeroProcesso: { contains: q } },
       { cliente: { nome: { contains: q } } },
+      { outrosClientes: { some: { cliente: { nome: { contains: q } } } } },
       { comarca: { contains: q } },
       { vara: { contains: q } },
     ];
@@ -73,6 +75,7 @@ export default async function ProcessosPage({
       orderBy: { criadoEm: "desc" },
       include: {
         cliente: true,
+        ...incluirOutrosClientes,
         prazos: {
           where: { status: "PENDENTE" },
           orderBy: { dataFinal: "asc" },
@@ -199,7 +202,17 @@ export default async function ProcessosPage({
                       {processo.numeroProcesso ?? "Sem número"}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-texto-secundario">{processo.cliente.nome}</td>
+                  <td className="px-4 py-3 text-texto-secundario">
+                    {processo.cliente.nome}
+                    {processo.outrosClientes.length > 0 && (
+                      <span
+                        title={nomesDosClientes(processo).join(", ")}
+                        className="ml-1.5 inline-flex items-center rounded-full bg-slate-100 px-1.5 text-xs font-semibold text-texto-principal"
+                      >
+                        +{processo.outrosClientes.length}
+                      </span>
+                    )}
+                  </td>
                   <td className="hidden px-4 py-3 text-texto-secundario lg:table-cell">
                     {formatarArea(processo.area, processo.areaOutraDescricao)}
                   </td>

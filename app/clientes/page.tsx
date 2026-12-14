@@ -54,6 +54,22 @@ export default async function ClientesPage({
               },
             },
           },
+          // Processos ativos em que o cliente é adicional (compartilhados com outro cliente).
+          processosCompartilhados: {
+            where: { processo: { status: { in: ["ATIVO", "SUSPENSO"] } } },
+            select: {
+              processo: {
+                select: {
+                  prazos: {
+                    where: { status: "PENDENTE" },
+                    orderBy: { dataFinal: "asc" },
+                    take: 1,
+                    select: { id: true, dataFinal: true, tipo: true },
+                  },
+                },
+              },
+            },
+          },
           _count: { select: { processosAdministrativos: true } },
         },
       })
@@ -135,7 +151,8 @@ export default async function ClientesPage({
             </thead>
             <tbody>
               {clientes.map((cliente) => {
-                const proximo = cliente.processos
+                const processosAtivos = [...cliente.processos, ...cliente.processosCompartilhados.map((c) => c.processo)];
+                const proximo = processosAtivos
                   .flatMap((p) => p.prazos)
                   .sort((a, b) => a.dataFinal.getTime() - b.dataFinal.getTime())[0];
                 const whatsapp = linkWhatsapp(cliente.telefone);
@@ -165,7 +182,7 @@ export default async function ClientesPage({
                       )}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-texto-secundario">
-                      {cliente.processos.length}
+                      {processosAtivos.length}
                       {administrativos > 0 && ` + ${administrativos} adm.`}
                     </td>
                     <td className="px-4 py-3">

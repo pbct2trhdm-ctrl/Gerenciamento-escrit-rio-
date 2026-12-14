@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { clientesComProcesso } from "@/lib/clientes-processo";
 import { hojeComoData } from "@/lib/datas";
 import { prisma } from "@/lib/prisma";
 import { diasRestantes } from "@/lib/prazos";
@@ -116,7 +117,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
       prisma.alvara.findMany({ where: { status: "AGUARDANDO_REPASSE" }, select: { valorRepassado: true } }),
       prisma.processo.count({ where: { status: "ATIVO" } }),
       prisma.andamento.count({ where: { data: { gte: somarDias(hoje, -7) } } }),
-      prisma.cliente.count({ where: { processos: { some: { status: { in: ["ATIVO", "SUSPENSO"] } } } } }),
+      prisma.cliente.count({ where: clientesComProcesso({ status: { in: ["ATIVO", "SUSPENSO"] } }) }),
       prisma.cliente.count({ where: { criadoEm: { gte: inicioMesUtc } } }),
       prisma.prazo.count({
         where: { status: "CUMPRIDO", dataFinal: { gte: inicioMesUtc, lt: inicioProximoMes } },

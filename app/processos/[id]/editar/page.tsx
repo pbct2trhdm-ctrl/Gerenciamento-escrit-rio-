@@ -13,7 +13,7 @@ export default async function EditarProcessoPage({
 }) {
   const { id } = await params;
   const [processo, clientes] = await Promise.all([
-    prisma.processo.findUnique({ where: { id } }),
+    prisma.processo.findUnique({ where: { id }, include: { outrosClientes: { select: { clienteId: true } } } }),
     prisma.cliente.findMany({
       orderBy: { nome: "asc" },
       select: { id: true, nome: true, cpfCnpj: true },
@@ -31,6 +31,7 @@ export default async function EditarProcessoPage({
       <ProcessoForm
         processo={processo}
         clientes={clientes}
+        outrosClientesIds={processo.outrosClientes.map((o) => o.clienteId)}
         action={atualizarProcesso.bind(null, id)}
       />
     </div>

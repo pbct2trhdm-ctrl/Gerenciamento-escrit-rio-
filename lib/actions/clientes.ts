@@ -62,6 +62,19 @@ export async function atualizarCliente(id: string, formData: FormData) {
 }
 
 export async function excluirCliente(id: string) {
+  // Processos compartilhados em que este cliente é o principal não somem com
+  // ele: o próximo cliente do processo passa a ser o principal.
+  const compartilhados = await prisma.processo.findMany({
+    where: { clienteId: id, outrosClientes: { some: {} } },
+    select: { id: true, outrosClientes: { orderBy: { criadoEm: "asc" }, take: 1, select: { clienteId: true } } },
+  });
+  for (const processo of compartilhados) {
+    const novoPrincipal = processo.outrosClientes[0].clienteId;
+    await prisma.$transaction([
+      prisma.processoCliente.delete({ where: { processoId_clienteId: { processoId: processo.id, clienteId: novoPrincipal } } }),
+      prisma.processo.update({ where: { id: processo.id }, data: { clienteId: novoPrincipal } }),
+    ]);
+  }
   await prisma.cliente.delete({ where: { id } });
   revalidatePath("/clientes");
   redirect("/clientes");

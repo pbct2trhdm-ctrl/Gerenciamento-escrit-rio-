@@ -91,6 +91,11 @@ function validarGrau(valor: FormDataEntryValue | null) {
     : "PRIMEIRO_GRAU";
 }
 
+/** Clientes adicionais do formulário (sem repetir o principal). */
+function outrosClientesDe(formData: FormData, principalId: string): string[] {
+  return [...new Set(formData.getAll("outrosClientes").map((v) => v.toString()).filter((id) => id && id !== principalId))];
+}
+
 export async function criarProcesso(formData: FormData) {
   const clienteId = (formData.get("clienteId") ?? "").toString();
   if (!clienteId) {
@@ -110,11 +115,12 @@ export async function criarProcesso(formData: FormData) {
       grau: validarGrau(formData.get("grau")),
       poloCliente: validarPolo(formData.get("poloCliente")),
       resumo: textoOuNull(formData.get("resumo")),
+      outrosClientes: { create: outrosClientesDe(formData, clienteId).map((id) => ({ clienteId: id })) },
     },
   });
 
   revalidatePath("/processos");
-  revalidatePath(`/clientes/${clienteId}`);
+  revalidatePath("/clientes", "layout");
   await tentarGarantirPasta({ tipo: "processo", id: processo.id });
   redirect(`/processos/${processo.id}`);
 }
@@ -139,6 +145,10 @@ export async function atualizarProcesso(id: string, formData: FormData) {
       grau: validarGrau(formData.get("grau")),
       poloCliente: validarPolo(formData.get("poloCliente")),
       resumo: textoOuNull(formData.get("resumo")),
+      outrosClientes: {
+        deleteMany: {},
+        create: outrosClientesDe(formData, clienteId).map((idCliente) => ({ clienteId: idCliente })),
+      },
     },
   });
 
@@ -148,7 +158,7 @@ export async function atualizarProcesso(id: string, formData: FormData) {
 
   revalidatePath("/processos");
   revalidatePath(`/processos/${id}`);
-  revalidatePath(`/clientes/${clienteId}`);
+  revalidatePath("/clientes", "layout");
   revalidatePath("/prazos");
   revalidatePath("/");
   await tentarGarantirPasta({ tipo: "processo", id });

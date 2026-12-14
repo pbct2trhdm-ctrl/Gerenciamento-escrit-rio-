@@ -25,16 +25,24 @@ function normalizarNome(nome: string): string {
     .trim();
 }
 
+/**
+ * Nome(s) dos clientes do processo: um processo pode ter vários clientes do
+ * escritório, todos no mesmo polo — basta o texto citar qualquer um deles.
+ */
+export type NomesClientes = string | readonly string[];
+
 /** Variações do nome do cliente para procurar no texto: completo e "primeiro + último". */
-function variacoesNome(nomeCliente: string): string[] {
-  const completo = normalizarNome(nomeCliente);
-  const partes = completo.split(" ").filter(Boolean);
-  const variacoes = [completo];
-  if (partes.length >= 3) variacoes.push(`${partes[0]} ${partes[partes.length - 1]}`);
-  return variacoes.filter((v) => v.length >= 5);
+function variacoesNome(nomes: NomesClientes): string[] {
+  return (typeof nomes === "string" ? [nomes] : nomes).flatMap((nomeCliente) => {
+    const completo = normalizarNome(nomeCliente);
+    const partes = completo.split(" ").filter(Boolean);
+    const variacoes = [completo];
+    if (partes.length >= 3) variacoes.push(`${partes[0]} ${partes[partes.length - 1]}`);
+    return variacoes.filter((v) => v.length >= 5);
+  });
 }
 
-export function textoMencionaCliente(texto: string, nomeCliente: string): boolean {
+export function textoMencionaCliente(texto: string, nomeCliente: NomesClientes): boolean {
   return variacoesNome(nomeCliente).some((v) => texto.includes(v));
 }
 
@@ -42,7 +50,7 @@ export function textoMencionaCliente(texto: string, nomeCliente: string): boolea
  * Polo do cliente a partir do texto da publicação: "NOME (A)" / "NOME (P)"
  * (cabeçalho do DJEN) ou "AUTOR: NOME" / "RÉU: NOME" e equivalentes.
  */
-export function inferirPoloCliente(texto: string, nomeCliente: string): PoloProcessual | null {
+export function inferirPoloCliente(texto: string, nomeCliente: NomesClientes): PoloProcessual | null {
   const encontrados = new Set<PoloProcessual>();
   for (const nome of variacoesNome(nomeCliente)) {
     let inicio = texto.indexOf(nome);
@@ -69,7 +77,7 @@ export type DestinatarioPrazo = "cliente" | "contraria" | "ambas" | "indefinido"
  */
 export function classificarDestinatario(
   frase: string,
-  nomeCliente: string,
+  nomeCliente: NomesClientes,
   poloCliente: PoloProcessual | null
 ): DestinatarioPrazo {
   if (textoMencionaCliente(frase, nomeCliente)) return "cliente";

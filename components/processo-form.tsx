@@ -14,6 +14,7 @@ import {
 } from "@/lib/formatacao";
 import { classeInput, classeLabel, classeBotaoPrimario } from "@/lib/estilos";
 import { LABEL_TRIBUNAL, GRUPOS_TRIBUNAL } from "@/lib/tribunais";
+import { ClientesAdicionais } from "@/components/clientes-adicionais";
 
 const TODOS_RITOS = ["SUMARIO", "SUMARISSIMO", "ORDINARIO"];
 
@@ -21,13 +22,17 @@ export function ProcessoForm({
   processo,
   clientes,
   clienteIdPadrao,
+  outrosClientesIds = [],
   action,
 }: {
   processo?: Processo;
   clientes: Pick<Cliente, "id" | "nome" | "cpfCnpj">[];
   clienteIdPadrao?: string;
+  /** Clientes adicionais já ligados ao processo (edição). */
+  outrosClientesIds?: string[];
   action: (formData: FormData) => void;
 }) {
+  const [principalId, setPrincipalId] = useState<string>(processo?.clienteId ?? clienteIdPadrao ?? "");
   const [area, setArea] = useState<string>(processo?.area ?? "CIVEL");
   const [jurisdicao, setJurisdicao] = useState<string>(processo?.jurisdicao ?? "");
   const [rito, setRito] = useState<string>(processo?.rito ?? "");
@@ -48,13 +53,14 @@ export function ProcessoForm({
     <form action={action} className="max-w-xl space-y-4">
       <div>
         <label className={classeLabel} htmlFor="clienteId">
-          Cliente
+          Cliente principal
         </label>
         <select
           id="clienteId"
           name="clienteId"
           required
-          defaultValue={processo?.clienteId ?? clienteIdPadrao ?? ""}
+          value={principalId}
+          onChange={(e) => setPrincipalId(e.target.value)}
           className={classeInput}
         >
           <option value="" disabled>
@@ -68,6 +74,8 @@ export function ProcessoForm({
           ))}
         </select>
       </div>
+
+      <ClientesAdicionais clientes={clientes} iniciais={outrosClientesIds} principalId={principalId} />
 
       <div>
         <label

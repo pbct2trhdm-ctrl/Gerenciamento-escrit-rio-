@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import type { PoloProcessual } from "@/app/generated/prisma/client";
 import { identificarPrazoNoTexto, normalizarTexto } from "@/lib/prazo-publicacao";
-import { inferirPoloCliente } from "@/lib/polo";
+import { inferirPoloCliente, type NomesClientes } from "@/lib/polo";
+import { incluirOutrosClientes, nomesDosClientes } from "@/lib/clientes-processo";
 
 /**
  * Revisão dos prazos pendentes gerados de publicações do DJEN, com a regra
@@ -30,7 +31,7 @@ export type ItemRevisao = {
 };
 
 /** Polo do cliente descoberto pelo conjunto das publicações do processo (só se todas concordarem). */
-async function poloPelasPublicacoes(processoId: string, nomeCliente: string): Promise<PoloProcessual | null> {
+async function poloPelasPublicacoes(processoId: string, nomeCliente: NomesClientes): Promise<PoloProcessual | null> {
   const publicacoes = await prisma.publicacao.findMany({
     where: { processoId },
     select: { textoPublicacao: true },
@@ -49,7 +50,9 @@ export async function analisarPrazosDePublicacoes(): Promise<ItemRevisao[]> {
     orderBy: { dataFinal: "asc" },
     include: {
       origemPublicacao: true,
-      processo: { select: { id: true, numeroProcesso: true, poloCliente: true, cliente: { select: { nome: true } } } },
+      processo: {
+        select: { id: true, numeroProcesso: true, poloCliente: true, cliente: { select: { nome: true } }, ...incluirOutrosClientes },
+      },
     },
   });
 
@@ -64,7 +67,7 @@ export async function analisarPrazosDePublicacoes(): Promise<ItemRevisao[]> {
     let poloDescoberto = false;
     if (!polo) {
       if (!polosDescobertos.has(processo.id)) {
-        polosDescobertos.set(processo.id, await poloPelasPublicacoes(processo.id, processo.cliente.nome));
+        polosDescobertos.set(processo.id, await poloPelasPublicacoes(processo.id, nomesDosClientes(processo)));
       }
       polo = polosDescobertos.get(processo.id) ?? null;
       poloDescoberto = polo !== null;
@@ -74,7 +77,7 @@ export async function analisarPrazosDePublicacoes(): Promise<ItemRevisao[]> {
     let destinatario: string | null = null;
     if (polo) {
       const r = identificarPrazoNoTexto(publicacao.textoPublicacao, {
-        nomeCliente: processo.cliente.nome,
+        nomeCliente: nomesDosClientes(processo),
         poloCliente: polo,
       });
       if (r?.tipo === "parte_contraria") {
@@ -89,7 +92,7 @@ export async function analisarPrazosDePublicacoes(): Promise<ItemRevisao[]> {
       prazoId: prazo.id,
       processoId: processo.id,
       numeroProcesso: processo.numeroProcesso,
-      cliente: processo.cliente.nome,
+      cliente: nomesDosClientes(processo).join(", "),
       dataFinal: prazo.dataFinal,
       dias: prazo.dias,
       aConferir: prazo.aConferir,

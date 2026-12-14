@@ -47,6 +47,7 @@ import { MenuMaisAcoes } from "@/components/menu-mais-acoes";
 import { consultarDatajudAgora } from "@/lib/actions/datajud";
 import { SecaoDocumentos } from "@/components/secao-documentos";
 import { SecaoCronograma } from "@/components/secao-cronograma";
+import { incluirOutrosClientes } from "@/lib/clientes-processo";
 import { tituloPrazo } from "@/lib/exibicao-prazo";
 import {
   classeBotaoPrimario,
@@ -77,6 +78,7 @@ export default async function ProcessoDetalhePage({
     where: { id },
     include: {
       cliente: true,
+      ...incluirOutrosClientes,
       prazos: {
         orderBy: { dataFinal: "asc" },
         include: {
@@ -162,6 +164,14 @@ export default async function ProcessoDetalhePage({
         <Link href={`/clientes/${processo.cliente.id}`} className="underline">
           {processo.cliente.nome}
         </Link>
+        {processo.outrosClientes.map((o) => (
+          <span key={o.cliente.id}>
+            ·{" "}
+            <Link href={`/clientes/${o.cliente.id}`} className="underline">
+              {o.cliente.nome}
+            </Link>
+          </span>
+        ))}
         <span>· {formatarArea(processo.area, processo.areaOutraDescricao)}</span>
         {processo.tribunal && (
           <span>· {LABEL_TRIBUNAL[processo.tribunal]}</span>
