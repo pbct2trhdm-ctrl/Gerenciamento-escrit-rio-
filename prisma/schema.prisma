@@ -372,6 +372,11 @@ model Processo {
   /// Pasta do processo dentro da pasta do Escritório (caminho relativo a ela).
   pasta           String?
   pastaManual     Boolean        @default(false)
+  /// Valor da causa (R$).
+  valorCausa      Float?
+  /// Justiça gratuita deferida ao cliente (todos os clientes do processo) e à parte contrária.
+  gratuidadeCliente        Boolean @default(false)
+  gratuidadeParteContraria Boolean @default(false)
   /// Consulta automática ao DataJud (lib/datajud.ts).
   datajudConsultadoEm    DateTime?
   datajudUltimoMovimento DateTime?

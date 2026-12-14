@@ -91,6 +91,24 @@ function validarGrau(valor: FormDataEntryValue | null) {
     : "PRIMEIRO_GRAU";
 }
 
+/** Valor da causa em reais (aceita "35200.50" ou "35.200,50"); vazio → null. */
+function valorCausaDe(valor: FormDataEntryValue | null): number | null {
+  let texto = (valor ?? "").toString().trim().replace(/[R$\s]/g, "");
+  if (!texto) return null;
+  if (texto.includes(",")) texto = texto.replace(/\./g, "").replace(",", ".");
+  const numero = Number(texto);
+  return Number.isFinite(numero) && numero >= 0 ? Math.round(numero * 100) / 100 : null;
+}
+
+/** Valor da causa e justiça gratuita do formulário do processo. */
+function dadosValorGratuidade(formData: FormData) {
+  return {
+    valorCausa: valorCausaDe(formData.get("valorCausa")),
+    gratuidadeCliente: formData.get("gratuidadeCliente") === "on",
+    gratuidadeParteContraria: formData.get("gratuidadeParteContraria") === "on",
+  };
+}
+
 /** Clientes adicionais do formulário (sem repetir o principal). */
 function outrosClientesDe(formData: FormData, principalId: string): string[] {
   return [...new Set(formData.getAll("outrosClientes").map((v) => v.toString()).filter((id) => id && id !== principalId))];
@@ -115,6 +133,7 @@ export async function criarProcesso(formData: FormData) {
       grau: validarGrau(formData.get("grau")),
       poloCliente: validarPolo(formData.get("poloCliente")),
       resumo: textoOuNull(formData.get("resumo")),
+      ...dadosValorGratuidade(formData),
       outrosClientes: { create: outrosClientesDe(formData, clienteId).map((id) => ({ clienteId: id })) },
     },
   });
@@ -145,6 +164,7 @@ export async function atualizarProcesso(id: string, formData: FormData) {
       grau: validarGrau(formData.get("grau")),
       poloCliente: validarPolo(formData.get("poloCliente")),
       resumo: textoOuNull(formData.get("resumo")),
+      ...dadosValorGratuidade(formData),
       outrosClientes: {
         deleteMany: {},
         create: outrosClientesDe(formData, clienteId).map((idCliente) => ({ clienteId: idCliente })),

@@ -178,6 +178,19 @@ export default async function ProcessoDetalhePage({
         )}
         <Badge tier={tierStatus(processo.status)}>{LABEL_STATUS_PROCESSO[processo.status]}</Badge>
         <span className={classeBadgeNeutro}>{LABEL_GRAU_PROCESSO[processo.grau]}</span>
+        {processo.valorCausa != null && (
+          <span className={`${classeBadgeNeutro} tabular-nums`}>Valor da causa {formatarMoeda(processo.valorCausa)}</span>
+        )}
+        {processo.gratuidadeCliente && (
+          <span className="inline-flex items-center rounded-full border border-tranquilo/30 bg-tranquilo-fundo px-2 py-0.5 text-xs font-medium text-tranquilo">
+            Gratuidade: cliente
+          </span>
+        )}
+        {processo.gratuidadeParteContraria && (
+          <span className="inline-flex items-center rounded-full border border-atencao/30 bg-atencao-fundo px-2 py-0.5 text-xs font-medium text-atencao">
+            Gratuidade: parte contrária
+          </span>
+        )}
       </p>
 
       {processo.grau !== "PRIMEIRO_GRAU" && (
@@ -689,6 +702,19 @@ export default async function ProcessoDetalhePage({
               Nova sucumbência
             </Link>
           </div>
+          {processo.gratuidadeParteContraria && (
+            <p className="mb-3 rounded-xl border border-atencao/30 bg-atencao-fundo px-3 py-2 text-sm text-atencao">
+              A parte contrária tem justiça gratuita: a cobrança de honorários de sucumbência contra ela fica suspensa e
+              só pode ser feita se, em até 5 anos do trânsito em julgado, ficar provado que a insuficiência de recursos
+              deixou de existir (CPC, art. 98, § 3º).
+            </p>
+          )}
+          {processo.gratuidadeCliente && (
+            <p className="mb-3 rounded-xl border border-tranquilo/30 bg-tranquilo-fundo px-3 py-2 text-sm text-tranquilo">
+              O cliente tem justiça gratuita: custas e eventual sucumbência contra ele ficam com exigibilidade suspensa
+              (CPC, art. 98, § 3º).
+            </p>
+          )}
           {processo.honorariosSucumbenciais.length === 0 ? (
             <p className="text-texto-secundario text-sm">Nenhum registro cadastrado.</p>
           ) : (
@@ -765,6 +791,13 @@ export default async function ProcessoDetalhePage({
               : processo.poloCliente === "PASSIVO"
                 ? "Polo passivo"
                 : "Não informado",
+          ],
+          ["Valor da causa", processo.valorCausa != null ? formatarMoeda(processo.valorCausa) : null],
+          [
+            "Justiça gratuita",
+            [processo.gratuidadeCliente && "nosso cliente", processo.gratuidadeParteContraria && "parte contrária"]
+              .filter(Boolean)
+              .join(" e ") || "Não",
           ],
           ["Criado em", formatarData(processo.criadoEm)],
         ]

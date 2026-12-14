@@ -190,6 +190,44 @@ export function ProcessoForm({
       </div>
 
       <div>
+        <label className={classeLabel} htmlFor="valorCausa">
+          Valor da causa (R$) <span className="font-normal text-texto-secundario">(opcional)</span>
+        </label>
+        <input
+          id="valorCausa"
+          name="valorCausa"
+          type="number"
+          step="0.01"
+          min={0}
+          defaultValue={processo?.valorCausa ?? ""}
+          placeholder="Ex.: 35200.00"
+          className={classeInput}
+        />
+      </div>
+
+      <fieldset>
+        <legend className={classeLabel}>Justiça gratuita</legend>
+        <div className="space-y-1.5">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="gratuidadeCliente" defaultChecked={processo?.gratuidadeCliente ?? false} />
+            Deferida ao nosso cliente
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="gratuidadeParteContraria"
+              defaultChecked={processo?.gratuidadeParteContraria ?? false}
+            />
+            Deferida à parte contrária
+          </label>
+        </div>
+        <p className="mt-1 text-xs text-texto-secundario">
+          Com gratuidade, custas e honorários de sucumbência da parte beneficiária ficam com exigibilidade suspensa
+          (CPC, art. 98, § 3º).
+        </p>
+      </fieldset>
+
+      <div>
         <label className={classeLabel} htmlFor="grau">
           Grau em que o processo está
         </label>
