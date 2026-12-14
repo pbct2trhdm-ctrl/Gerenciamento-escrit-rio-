@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ordenarProcessosPorCliente } from "@/lib/ordenacao";
@@ -15,6 +16,7 @@ import {
   vincularPublicacaoManualmente,
   definirPrazoDaPublicacao,
   marcarPublicacaoSemPrazo,
+  marcarPublicacaoParteContraria,
 } from "@/lib/actions/publicacoes";
 import { dataPublicacaoEfetiva } from "@/lib/prazo-publicacao";
 import { SeloAConferir, BotaoConfirmarPrazo } from "@/components/prazo-a-conferir";
@@ -31,6 +33,7 @@ import {
   classeLabel,
   classeBotaoPrimario,
   classeBotaoSecundario,
+  classeBadgeNeutro,
 } from "@/lib/estilos";
 
 export default async function PublicacaoDetalhePage({
@@ -100,8 +103,14 @@ export default async function PublicacaoDetalhePage({
                           : `${LABEL_TIPO_PRAZO[prazo.tipo]} · vence em ${formatarData(prazo.dataFinal)}`}
                       </Link>
                       {prazo.aConferir && <SeloAConferir />}
+                      {prazo.status === "PARTE_CONTRARIA" && (
+                        <span className={classeBadgeNeutro}>Da parte contrária</span>
+                      )}
                     </div>
-                    {prazo.aConferir && <BotaoConfirmarPrazo prazoId={prazo.id} />}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {prazo.aConferir && <BotaoConfirmarPrazo prazoId={prazo.id} />}
+                      {prazo.tipo !== "AUDIENCIA" && <BotaoParteContraria prazoId={prazo.id} status={prazo.status} />}
+                    </div>
                   </div>
                   <p className="mt-1 text-xs text-texto-secundario">
                     {prazo.tipo === "AUDIENCIA"
@@ -152,17 +161,33 @@ export default async function PublicacaoDetalhePage({
                   <label className={classeLabel} htmlFor="observacoes">Observações (opcional)</label>
                   <input id="observacoes" name="observacoes" placeholder="Ex.: contrarrazões à apelação" className={classeInput} />
                 </div>
+                <label className="col-span-3 flex items-start gap-2 text-sm text-texto-principal">
+                  <input type="checkbox" name="daParteContraria" className="mt-0.5" />
+                  <span>
+                    É prazo da parte contrária
+                    <span className="block text-xs text-texto-secundario">
+                      Cadastra só para acompanhar: não entra nas urgências, no sino nem nos avisos.
+                    </span>
+                  </span>
+                </label>
                 <div className="col-span-3">
                   <BotaoEnvio className={classeBotaoPrimario} textoAguardando="Cadastrando…">
                     Cadastrar prazo
                   </BotaoEnvio>
                 </div>
               </form>
-              <form action={marcarPublicacaoSemPrazo.bind(null, publicacao.id)} className="mt-3">
-                <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Salvando…">
-                  Esta publicação não abre prazo
-                </BotaoEnvio>
-              </form>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <form action={marcarPublicacaoParteContraria.bind(null, publicacao.id)}>
+                  <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Salvando…">
+                    O prazo é da parte contrária
+                  </BotaoEnvio>
+                </form>
+                <form action={marcarPublicacaoSemPrazo.bind(null, publicacao.id)}>
+                  <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Salvando…">
+                    Esta publicação não abre prazo
+                  </BotaoEnvio>
+                </form>
+              </div>
             </div>
           ) : (
             <p className="text-sm text-texto-secundario">Nenhum prazo vinculado a esta publicação.</p>

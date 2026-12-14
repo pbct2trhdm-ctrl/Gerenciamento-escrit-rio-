@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { prazosParaRecalcular } from "@/lib/recalculo-prazos";
 import { prisma } from "@/lib/prisma";
 import { ordenarProcessosPorCliente } from "@/lib/ordenacao";
@@ -34,7 +35,7 @@ export default async function PrazosPage({
   const { status, processoId } = await searchParams;
 
   const where: Prisma.PrazoWhereInput = {};
-  if (["PENDENTE", "CUMPRIDO", "PERDIDO"].includes(status ?? "")) {
+  if (["PENDENTE", "CUMPRIDO", "PERDIDO", "PARTE_CONTRARIA"].includes(status ?? "")) {
     where.status = status as Prisma.PrazoWhereInput["status"];
   }
   if (processoId) {
@@ -90,6 +91,7 @@ export default async function PrazosPage({
           <option value="PENDENTE">Pendente</option>
           <option value="CUMPRIDO">Cumprido</option>
           <option value="PERDIDO">Perdido</option>
+          <option value="PARTE_CONTRARIA">Da parte contrária</option>
         </select>
         <select
           name="processoId"
@@ -232,6 +234,7 @@ export default async function PrazosPage({
                         </button>
                       </form>
                     )}
+                    <BotaoParteContraria prazoId={prazo.id} status={prazo.status} />
                   </div>
                 </div>
               </li>

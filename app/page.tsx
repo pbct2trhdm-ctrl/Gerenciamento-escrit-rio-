@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { clientesComProcesso } from "@/lib/clientes-processo";
 import { hojeComoData } from "@/lib/datas";
 import { prisma } from "@/lib/prisma";
@@ -410,7 +411,10 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
                           {prazo.processo.cliente.nome} · vence {formatarData(prazo.dataFinal)}
                         </span>
                       </Link>
-                      <BotaoConfirmarPrazo prazoId={prazo.id} />
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <BotaoConfirmarPrazo prazoId={prazo.id} />
+                        {prazo.tipo !== "AUDIENCIA" && <BotaoParteContraria prazoId={prazo.id} status="PENDENTE" />}
+                      </div>
                     </li>
                   ))}
                 </ul>

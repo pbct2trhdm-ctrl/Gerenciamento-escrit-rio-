@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { SeloAConferir, BotaoConfirmarPrazo } from "@/components/prazo-a-conferir";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -159,6 +160,7 @@ export default async function PrazoDetalhePage({
             </button>
           </form>
         )}
+        <BotaoParteContraria prazoId={prazo.id} status={prazo.status} pequeno={false} />
       </div>
 
       {ehAudiencia && (

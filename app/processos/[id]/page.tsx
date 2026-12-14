@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
@@ -361,6 +362,7 @@ export default async function ProcessoDetalhePage({
                         </button>
                       </form>
                     )}
+                    <BotaoParteContraria prazoId={prazo.id} status={prazo.status} />
                   </div>
                 </div>
               </li>

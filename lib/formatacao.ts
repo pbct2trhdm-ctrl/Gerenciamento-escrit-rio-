@@ -292,6 +292,7 @@ export const LABEL_STATUS_PRAZO: Record<string, string> = {
   PENDENTE: "Pendente",
   CUMPRIDO: "Cumprido",
   PERDIDO: "Perdido",
+  PARTE_CONTRARIA: "Da parte contrária",
 };
 
 export const LABEL_PROVEDOR_NOTIFICACAO: Record<string, string> = {

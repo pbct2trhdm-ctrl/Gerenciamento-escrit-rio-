@@ -10,7 +10,7 @@ import { prazosParaRecalcular } from "@/lib/recalculo-prazos";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 const TIPOS = ["PETICAO", "RECURSO", "AUDIENCIA", "MANIFESTACAO", "OUTRO"] as const;
-const STATUS = ["PENDENTE", "CUMPRIDO", "PERDIDO"] as const;
+const STATUS = ["PENDENTE", "CUMPRIDO", "PERDIDO", "PARTE_CONTRARIA"] as const;
 const MODALIDADES_AUDIENCIA = ["VIRTUAL", "HIBRIDA", "PRESENCIAL"] as const;
 
 function validarTipo(valor: FormDataEntryValue | null) {
@@ -132,6 +132,7 @@ export async function criarPrazo(formData: FormData) {
         formData.get("diasAntecedenciaNotificacao")
       ),
       observacoes: textoOuNull(formData.get("observacoes")),
+      ...(formData.get("daParteContraria") === "on" ? { status: "PARTE_CONTRARIA" as const } : {}),
     },
   });
 
@@ -186,6 +187,35 @@ export async function marcarPrazoComoCumprido(id: string) {
   });
   revalidatePath("/prazos");
   revalidatePath("/");
+}
+
+/**
+ * Marca o prazo como da parte contrária: continua registrado para acompanhar,
+ * mas sai das urgências, avisos e notificações. Se veio de publicação, a
+ * publicação registra o motivo.
+ */
+export async function marcarPrazoDaParteContraria(id: string) {
+  const prazo = await prisma.prazo.update({
+    where: { id },
+    data: { status: "PARTE_CONTRARIA", aConferir: false },
+  });
+  if (prazo.origemPublicacaoId) {
+    await prisma.publicacao.update({
+      where: { id: prazo.origemPublicacaoId },
+      data: { observacaoPrazo: "Prazo da parte contrária (marcado à mão) — mantido só para acompanhamento.", prazoADefinir: false },
+    });
+  }
+  revalidatePath("/prazos");
+  revalidatePath("/");
+  revalidatePath(`/processos/${prazo.processoId}`);
+}
+
+/** Desfaz a marcação: o prazo volta a ser do escritório (pendente). */
+export async function marcarPrazoComoNosso(id: string) {
+  const prazo = await prisma.prazo.update({ where: { id }, data: { status: "PENDENTE" } });
+  revalidatePath("/prazos");
+  revalidatePath("/");
+  revalidatePath(`/processos/${prazo.processoId}`);
 }
 
 /** Confirma um prazo gerado automaticamente da publicação (remove o "a conferir"). */

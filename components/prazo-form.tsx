@@ -299,8 +299,21 @@ export function PrazoForm({
             <option value="PENDENTE">Pendente</option>
             <option value="CUMPRIDO">Cumprido</option>
             <option value="PERDIDO">Perdido</option>
+            <option value="PARTE_CONTRARIA">Da parte contrária (só acompanhar)</option>
           </select>
         </div>
+      )}
+
+      {!prazo && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" name="daParteContraria" className="mt-0.5" />
+          <span>
+            Prazo da parte contrária
+            <span className="block text-xs text-texto-secundario">
+              Fica registrado só para acompanhar: não entra nas urgências, no sino nem nos avisos de WhatsApp.
+            </span>
+          </span>
+        </label>
       )}
 
       <div>

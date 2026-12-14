@@ -89,6 +89,7 @@ export async function definirPrazoDaPublicacao(publicacaoId: string, formData: F
     throw new Error("Informe o número de dias do prazo");
   }
   const contagem = formData.get("contagem") === "DIAS_CORRIDOS" ? "DIAS_CORRIDOS" : "DIAS_UTEIS";
+  const daParteContraria = formData.get("daParteContraria") === "on";
   const tipoTexto = (formData.get("tipo") ?? "").toString();
   const tipo = (TIPOS_PRAZO_PUBLICACAO as readonly string[]).includes(tipoTexto)
     ? (tipoTexto as (typeof TIPOS_PRAZO_PUBLICACAO)[number])
@@ -111,11 +112,15 @@ export async function definirPrazoDaPublicacao(publicacaoId: string, formData: F
       dataFinal,
       origemPublicacaoId: publicacao.id,
       observacoes: textoOuNull(formData.get("observacoes")),
+      ...(daParteContraria ? { status: "PARTE_CONTRARIA" as const } : {}),
     },
   });
   await prisma.publicacao.update({
     where: { id: publicacaoId },
-    data: { prazoADefinir: false, observacaoPrazo: null },
+    data: {
+      prazoADefinir: false,
+      observacaoPrazo: daParteContraria ? "Prazo da parte contrária — registrado só para acompanhamento." : null,
+    },
   });
 
   revalidatePath("/");
@@ -126,6 +131,17 @@ export async function definirPrazoDaPublicacao(publicacaoId: string, formData: F
 }
 
 /** A advogada conferiu que a publicação não abre prazo: sai do destaque do Dashboard. */
+/** A publicação abre prazo só para a parte contrária: nada a cadastrar para o escritório. */
+export async function marcarPublicacaoParteContraria(publicacaoId: string) {
+  await prisma.publicacao.update({
+    where: { id: publicacaoId },
+    data: { prazoADefinir: false, observacaoPrazo: "Prazo da parte contrária (marcado à mão) — não abre prazo para o escritório." },
+  });
+  revalidatePath("/");
+  revalidatePath("/publicacoes");
+  revalidatePath(`/publicacoes/${publicacaoId}`);
+}
+
 export async function marcarPublicacaoSemPrazo(publicacaoId: string) {
   await prisma.publicacao.update({
     where: { id: publicacaoId },

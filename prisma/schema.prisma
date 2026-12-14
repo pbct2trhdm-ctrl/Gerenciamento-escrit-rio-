@@ -269,6 +269,9 @@ enum StatusPrazo {
   PENDENTE
   CUMPRIDO
   PERDIDO
+  /// Prazo dirigido à parte contrária: fica registrado só para acompanhar, fora
+  /// das urgências, avisos e notificações.
+  PARTE_CONTRARIA
 }
 
 enum ProvedorNotificacao {

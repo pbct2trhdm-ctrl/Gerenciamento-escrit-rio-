@@ -54,7 +54,7 @@ export async function itensDaAgenda(de: Date, ate: Date): Promise<ItemAgenda[]> 
       },
     }),
     prisma.prazo.findMany({
-      where: { tipo: "AUDIENCIA", status: { not: "PERDIDO" }, dataFinal: { gte: de, lt: ate } },
+      where: { tipo: "AUDIENCIA", status: { in: ["PENDENTE", "CUMPRIDO"] }, dataFinal: { gte: de, lt: ate } },
       orderBy: { dataFinal: "asc" },
       include: {
         processo: { select: { id: true, numeroProcesso: true, vara: true, cliente: { select: { id: true, nome: true } } } },

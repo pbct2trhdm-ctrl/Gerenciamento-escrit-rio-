@@ -52,6 +52,7 @@ export function tierPorDiasRestantes(diasRestantes: number): Tier {
 export function tierPrazo(status: string, diasRestantes: number): Tier {
   if (status === "CUMPRIDO") return "tranquilo";
   if (status === "PERDIDO") return "critico";
+  if (status === "PARTE_CONTRARIA") return "neutro";
   return tierPorDiasRestantes(diasRestantes);
 }
 

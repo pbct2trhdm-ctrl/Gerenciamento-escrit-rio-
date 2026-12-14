@@ -4,6 +4,7 @@ import { TIER_CLASSES, CLASSE_BADGE_AUDIENCIA, type Tier } from "@/lib/urgencia"
 import { tituloPrazo, textoDiasRestantes } from "@/lib/exibicao-prazo";
 import { SeloPrazo } from "@/components/selo-prazo";
 import { SeloAConferir, BotaoConfirmarPrazo } from "@/components/prazo-a-conferir";
+import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 
 const DIA_SEMANA = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
 
@@ -64,8 +65,9 @@ export function LinhaPrazo({ prazo, dias, tier }: { prazo: PrazoDaLinha; dias: n
         </span>
         <span className="hidden text-xs text-texto-secundario sm:block">{data}</span>
         {prazo.aConferir && (
-          <div className="relative z-10">
+          <div className="relative z-10 flex flex-wrap justify-end gap-1.5">
             <BotaoConfirmarPrazo prazoId={prazo.id} />
+            {prazo.tipo !== "AUDIENCIA" && <BotaoParteContraria prazoId={prazo.id} status="PENDENTE" />}
           </div>
         )}
       </div>

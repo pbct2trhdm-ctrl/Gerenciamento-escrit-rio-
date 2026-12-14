@@ -79,6 +79,8 @@ Publicação vinculada a um processo (pelo número CNJ, comparando só os dígit
 
 **Prazo da parte contrária:** o processo tem o campo "Seu cliente é" (polo ativo ou passivo), preenchido à mão ou descoberto pelo texto das publicações ("NOME (A)", "AUTOR: NOME", "REQUERIDO: NOME"). Antes de criar o prazo, o sistema lê a frase da ordem: se ela se dirige à parte contrária ("intime-se a parte ré…" com o cliente no polo ativo), o prazo não é criado e a publicação registra o motivo; se se dirige ao cliente (pelo polo ou pelo nome), a "as partes" ou não dá para saber, o prazo é criado "a conferir". Ao definir o polo, prazos "a conferir" já gerados que eram da parte contrária são removidos — ver `lib/polo.ts`.
 
+**Prazo da parte contrária (marcação manual):** qualquer prazo pendente tem o botão "É da parte contrária" (em Prazos, no processo, no detalhe e nos prazos "a conferir" do Resumo). Ele passa à situação "Da parte contrária": continua registrado para acompanhar, mas sai das urgências, do sino, das contagens e dos avisos de WhatsApp; "É nosso" desfaz. No cadastro do prazo e no "definir prazo" da publicação há a opção "prazo da parte contrária"; numa publicação sem prazo identificado, o botão "O prazo é da parte contrária" registra o motivo sem cadastrar nada.
+
 **Revisar prazos das publicações** (botão em Prazos): reanalisa todos os prazos pendentes gerados de publicações com a regra acima e lista os da parte contrária — os "a conferir" já vêm marcados, os confirmados vêm desmarcados. Remover registra o motivo na publicação. Processos sem o polo do cliente (nem informado, nem descoberto pelas publicações) aparecem para definir ali mesmo — ver `lib/revisao-prazos.ts`.
 
 ### Publicações do DJEN → audiência na agenda
