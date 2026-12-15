@@ -238,6 +238,7 @@ export const TIPOS_POR_ORGAO_ADMINISTRATIVO: Record<string, string[]> = {
 };
 
 export const LABEL_STATUS_PROCESSO_ADMINISTRATIVO: Record<string, string> = {
+  A_PROTOCOLAR: "A protocolar",
   EM_ANALISE: "Em análise",
   EXIGENCIA_PENDENTE: "Exigência pendente",
   DEFERIDO: "Deferido",
@@ -247,6 +248,7 @@ export const LABEL_STATUS_PROCESSO_ADMINISTRATIVO: Record<string, string> = {
 };
 
 export const STATUS_PROCESSO_ADMINISTRATIVO = [
+  "A_PROTOCOLAR",
   "EM_ANALISE",
   "EXIGENCIA_PENDENTE",
   "DEFERIDO",

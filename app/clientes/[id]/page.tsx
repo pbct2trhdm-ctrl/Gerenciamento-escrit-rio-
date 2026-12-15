@@ -65,7 +65,7 @@ export default async function ClienteDetalhePage({
         const chave = `${p.orgao}|${p.tipo}`;
         const atual = mapa.get(chave) ?? { orgao: p.orgao, tipo: p.tipo, qtd: 0, emAndamento: 0, pedido: 0, reconhecido: 0 };
         atual.qtd++;
-        if (p.status === "EM_ANALISE" || p.status === "EXIGENCIA_PENDENTE" || p.status === "RECURSO_INTERPOSTO") atual.emAndamento++;
+        if (p.status === "A_PROTOCOLAR" || p.status === "EM_ANALISE" || p.status === "EXIGENCIA_PENDENTE" || p.status === "RECURSO_INTERPOSTO") atual.emAndamento++;
         atual.pedido += p.valorPedido ?? 0;
         atual.reconhecido += p.valorReconhecido ?? 0;
         return mapa.set(chave, atual);

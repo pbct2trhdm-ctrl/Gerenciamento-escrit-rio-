@@ -3,6 +3,8 @@ import { prazosParaRecalcular } from "@/lib/recalculo-prazos";
 import { diasRestantes } from "@/lib/prazos";
 import { statusEfetivoParcela, diasDesde, DIAS_ALERTA_ALVARA } from "@/lib/financeiro";
 import { diaDeIso, hojeIso, itensDaAgenda, somarDias } from "@/lib/agenda";
+import { situacaoPrescricao, formatarCompetenciaPedido } from "@/lib/demonstrativo";
+import { formatarData } from "@/lib/formatacao";
 
 /**
  * Contadores do menu e lista do sino de avisos. Calculado no servidor e
@@ -36,6 +38,14 @@ export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvi
     prazosParaRecalcular().then((l) => l.length),
     prisma.andamento.count({ where: { origem: "DATAJUD", criadoEm: { gte: new Date(agora.getTime() - 2 * 86_400_000) } } }),
   ]);
+  const pedidosAProtocolar = await prisma.processoAdministrativo.findMany({
+    where: { status: "A_PROTOCOLAR", competencias: { some: {} } },
+    select: {
+      id: true,
+      cliente: { select: { nome: true } },
+      competencias: { select: { competencia: true, valorPedido: true } },
+    },
+  });
 
   const dias = prazos.map((p) => ({ ...p, dias: diasRestantes(p.dataFinal, agora) }));
   const atrasados = dias.filter((p) => p.dias < 0).length;
@@ -64,6 +74,20 @@ export async function resumirAvisos(agora: Date = new Date()): Promise<ResumoAvi
   });
   incluir(atrasados > 0, { chave: "atrasados", nivel: "critico", titulo: plural(atrasados, "prazo atrasado", "prazos atrasados"), href: "/?filtro=hoje" });
   incluir(vencemHoje > 0, { chave: "hoje", nivel: "critico", titulo: plural(vencemHoje, "prazo vence hoje", "prazos vencem hoje"), href: "/?filtro=hoje" });
+  // Pedidos ainda não protocolados com competência prestes a prescrever (estimativa).
+  for (const pedido of pedidosAProtocolar) {
+    const situacao = situacaoPrescricao(pedido.competencias, hoje);
+    if (!situacao.proximoLimite) continue;
+    const faltam = diasRestantes(situacao.proximoLimite, agora);
+    if (faltam > 30) continue;
+    avisos.push({
+      chave: `prescricao-${pedido.id}`,
+      nivel: faltam <= 15 ? "critico" : "atencao",
+      titulo: `Protocolar até ${formatarData(situacao.proximoLimite)} o pedido de ${pedido.cliente.nome}`,
+      detalhe: `Prescreve ${situacao.venceNoProximo.map((c) => formatarCompetenciaPedido(c.competencia)).join(", ")} (estimativa)`,
+      href: `/processos-administrativos/${pedido.id}#demonstrativo`,
+    });
+  }
   incluir(alvarasParados > 0, {
     chave: "alvaras",
     nivel: "critico",

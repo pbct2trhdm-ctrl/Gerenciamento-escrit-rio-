@@ -80,6 +80,7 @@ const STATUS_TIER: Record<string, Tier> = {
   AGUARDANDO_REMESSA: "neutro",
   EM_TRAMITACAO_2_GRAU: "atencao",
   JULGADO: "tranquilo",
+  A_PROTOCOLAR: "atencao",
   EM_ANALISE: "neutro",
   EXIGENCIA_PENDENTE: "atencao",
   DEFERIDO: "tranquilo",

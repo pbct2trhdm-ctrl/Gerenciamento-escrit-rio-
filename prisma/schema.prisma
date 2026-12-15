@@ -233,6 +233,7 @@ enum TipoProcessoAdministrativo {
 }
 
 enum StatusProcessoAdministrativo {
+  A_PROTOCOLAR
   EM_ANALISE
   EXIGENCIA_PENDENTE
   DEFERIDO
@@ -596,6 +597,24 @@ model ProcessoAdministrativo {
   andamentos         Andamento[]
   recursos           RecursoAdministrativo[]
   atualizacoesCliente AtualizacaoCliente[]
+  /// Demonstrativo do pedido, competência a competência (ex.: restituição de INSS pago a maior).
+  competencias       CompetenciaPedido[]
+}
+
+/// Linha do demonstrativo de um pedido administrativo (importado de planilha).
+model CompetenciaPedido {
+  id                       String                 @id @default(cuid())
+  processoAdministrativoId String
+  processoAdministrativo   ProcessoAdministrativo @relation(fields: [processoAdministrativoId], references: [id], onDelete: Cascade)
+  ordem                    Int
+  /// "2021-11"; o 13º salário vem como "2021-13".
+  competencia              String
+  valorPedido              Float?
+  riscoPrescricao          Boolean                @default(false)
+  /// Todas as colunas da planilha, como vieram (JSON: { coluna: valor }).
+  colunas                  String
+
+  @@index([processoAdministrativoId])
 }
 
 /// Recurso administrativo (CRPS/CARF) vinculado a um ProcessoAdministrativo.

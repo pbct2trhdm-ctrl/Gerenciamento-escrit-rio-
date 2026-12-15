@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { tentarGarantirPasta } from "@/lib/pastas";
+import { lerDemonstrativo, rotuloCampo, exibirValorCampo, chaveNormalizada } from "@/lib/demonstrativo";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -224,4 +225,114 @@ export async function alterarStatusEmLote(formData: FormData) {
   }
   revalidatePath("/processos-administrativos");
   redirect(destino);
+}
+
+const MARCA_DEMONSTRATIVO = "— Dados do demonstrativo —";
+/** Campos do demonstrativo que já têm lugar próprio (não vão para as observações). */
+const CAMPOS_PROPRIOS = new Set([
+  "cliente", "nome", "cpf", "cpf_cnpj", "total_pedido", "valor_pedido", "tipo_credito", "justificativa",
+  "protocolo", "numero_protocolo", "per_dcomp",
+]);
+
+function soDigitos(texto: string | null | undefined): string {
+  return (texto ?? "").replace(/\D/g, "");
+}
+
+/**
+ * Importa um demonstrativo colado (dados + tabela por competência) para um
+ * processo administrativo: existente (processoId) ou novo — neste caso acha o
+ * cliente pelo CPF/CNPJ ou nome, e o cadastra se não existir.
+ */
+export async function importarDemonstrativo(formData: FormData) {
+  const processoIdExistente = textoOuNull(formData.get("processoId"));
+  const texto = (formData.get("texto") ?? "").toString();
+  const voltar = `/processos-administrativos/importar${processoIdExistente ? `?processoId=${processoIdExistente}&` : "?"}`;
+  const { dados, linhas } = lerDemonstrativo(texto);
+  if (linhas.length === 0 && Object.keys(dados).length === 0) {
+    redirect(`${voltar}erro=vazio`);
+  }
+
+  const totalLinhas = linhas.reduce((a, l) => a + (l.valorPedido ?? 0), 0);
+  const valorPedido =
+    lerValorEmReais(dados.total_pedido ?? dados.valor_pedido) ??
+    (linhas.some((l) => l.valorPedido != null) ? Math.round(totalLinhas * 100) / 100 : null);
+  const resumo = [dados.tipo_credito, dados.justificativa].filter(Boolean).join(" — ") || null;
+  const extras = Object.entries(dados)
+    .filter(([chave]) => !CAMPOS_PROPRIOS.has(chave))
+    .map(([chave, valor]) => `${rotuloCampo(chave)}: ${exibirValorCampo(chave, valor)}`);
+  const blocoObservacoes = extras.length ? `${MARCA_DEMONSTRATIVO}\n${extras.join("\n")}` : null;
+  const protocolo = textoOuNull(formData.get("numeroProtocolo")) ?? dados.protocolo ?? dados.numero_protocolo ?? dados.per_dcomp ?? null;
+
+  let id: string;
+  if (processoIdExistente) {
+    const atual = await prisma.processoAdministrativo.findUnique({ where: { id: processoIdExistente } });
+    if (!atual) redirect(`${voltar}erro=processo`);
+    const semBlocoAntigo = (atual.observacoes ?? "").split(MARCA_DEMONSTRATIVO)[0].trim();
+    await prisma.processoAdministrativo.update({
+      where: { id: atual.id },
+      data: {
+        ...(valorPedido != null ? { valorPedido } : {}),
+        ...(resumo && !atual.resumo ? { resumo } : {}),
+        ...(protocolo && !atual.numeroProtocolo ? { numeroProtocolo: protocolo } : {}),
+        ...(blocoObservacoes
+          ? { observacoes: [semBlocoAntigo, blocoObservacoes].filter(Boolean).join("\n\n") }
+          : {}),
+      },
+    });
+    id = atual.id;
+  } else {
+    const nome = (dados.cliente ?? dados.nome ?? "").trim();
+    const documento = dados.cpf ?? dados.cpf_cnpj ?? dados.cnpj ?? "";
+    const digitos = soDigitos(documento);
+    const clientes = await prisma.cliente.findMany({ select: { id: true, nome: true, cpfCnpj: true } });
+    let cliente =
+      (digitos && clientes.find((c) => soDigitos(c.cpfCnpj) === digitos)) ||
+      (nome && clientes.find((c) => chaveNormalizada(c.nome) === chaveNormalizada(nome))) ||
+      null;
+    if (!cliente) {
+      if (!nome) redirect(`${voltar}erro=cliente`);
+      cliente = await prisma.cliente.create({
+        data: { nome, tipo: digitos.length === 14 ? "PJ" : "PF", cpfCnpj: documento || null },
+        select: { id: true, nome: true, cpfCnpj: true },
+      });
+    } else if (!cliente.cpfCnpj && documento) {
+      await prisma.cliente.update({ where: { id: cliente.id }, data: { cpfCnpj: documento } });
+    }
+    const orgao = validarOrgao(formData.get("orgao"));
+    const processo = await prisma.processoAdministrativo.create({
+      data: {
+        clienteId: cliente.id,
+        orgao,
+        tipo: validarTipo(orgao, formData.get("tipo")),
+        status: validarStatus(formData.get("status")),
+        numeroProtocolo: protocolo,
+        dataAbertura: parseData(formData.get("dataAbertura")) ?? new Date(),
+        valorPedido,
+        resumo,
+        observacoes: blocoObservacoes,
+      },
+    });
+    id = processo.id;
+  }
+
+  if (linhas.length > 0) {
+    await prisma.$transaction([
+      prisma.competenciaPedido.deleteMany({ where: { processoAdministrativoId: id } }),
+      prisma.competenciaPedido.createMany({
+        data: linhas.map((l, ordem) => ({
+          processoAdministrativoId: id,
+          ordem,
+          competencia: l.competencia,
+          valorPedido: l.valorPedido,
+          riscoPrescricao: l.riscoPrescricao,
+          colunas: JSON.stringify(l.colunas),
+        })),
+      }),
+    ]);
+  }
+
+  revalidatePath("/processos-administrativos");
+  revalidatePath(`/processos-administrativos/${id}`);
+  if (!processoIdExistente) await tentarGarantirPasta({ tipo: "administrativo", id });
+  redirect(`/processos-administrativos/${id}#demonstrativo`);
 }

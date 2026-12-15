@@ -139,6 +139,9 @@ export default async function ProcessosAdministrativosPage({
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className={classeTituloPagina}>Processos Administrativos</h1>
         <div className="flex gap-2">
+          <Link href="/processos-administrativos/importar" className={classeBotaoSecundario}>
+            Importar demonstrativo
+          </Link>
           <Link href={`/processos-administrativos/lote${clienteId ? `?clienteId=${clienteId}` : ""}`} className={classeBotaoSecundario}>
             Cadastrar vários de uma vez
           </Link>

@@ -21,6 +21,7 @@ import { EmptyState } from "@/components/empty-state";
 import { LinkVoltar } from "@/components/link-voltar";
 import { SecaoAtualizacoesCliente } from "@/components/secao-atualizacoes-cliente";
 import { SecaoDocumentos } from "@/components/secao-documentos";
+import { SecaoDemonstrativo } from "@/components/secao-demonstrativo";
 import {
   classeBotaoPrimario,
   classeBotaoSecundario,
@@ -52,6 +53,7 @@ export default async function ProcessoAdministrativoDetalhePage({
         include: { andamentos: { orderBy: { data: "desc" } } },
       },
       atualizacoesCliente: { orderBy: { criadoEm: "desc" } },
+      competencias: { orderBy: { ordem: "asc" } },
     },
   });
 
@@ -173,6 +175,13 @@ export default async function ProcessoAdministrativoDetalhePage({
           </div>
         )}
       </div>
+
+      <SecaoDemonstrativo
+        processoId={processo.id}
+        status={processo.status}
+        valorPedidoProcesso={processo.valorPedido}
+        competencias={processo.competencias}
+      />
 
       <div className="mt-10">
         <SecaoDocumentos alvo={{ tipo: "administrativo", id: processo.id }} />
