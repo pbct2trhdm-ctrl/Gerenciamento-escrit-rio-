@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { tentarGarantirPasta } from "@/lib/pastas";
-import { lerDemonstrativo, rotuloCampo, exibirValorCampo, chaveNormalizada } from "@/lib/demonstrativo";
+import { lerDemonstrativo, rotuloCampo, exibirValorCampo, chaveNormalizada, lerPeriodoDigitado } from "@/lib/demonstrativo";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -48,6 +48,11 @@ function validarStatus(valor: FormDataEntryValue | null): StatusProcessoAdminist
     : "EM_ANALISE";
 }
 
+function periodoDoFormulario(formData: FormData) {
+  const periodo = lerPeriodoDigitado((formData.get("periodo") ?? "").toString());
+  return { competenciaInicio: periodo?.inicio ?? null, competenciaFim: periodo?.fim ?? null };
+}
+
 function dadosFormulario(formData: FormData) {
   const orgao = validarOrgao(formData.get("orgao"));
   return {
@@ -59,6 +64,7 @@ function dadosFormulario(formData: FormData) {
     dataDecisao: parseData(formData.get("dataDecisao")),
     valorPedido: lerValorEmReais(formData.get("valorPedido")),
     valorReconhecido: lerValorEmReais(formData.get("valorReconhecido")),
+    ...periodoDoFormulario(formData),
     resumo: textoOuNull(formData.get("resumo")),
     observacoes: textoOuNull(formData.get("observacoes")),
     processoJudicialId: textoOuNull(formData.get("processoJudicialId")),
@@ -335,4 +341,26 @@ export async function importarDemonstrativo(formData: FormData) {
   revalidatePath(`/processos-administrativos/${id}`);
   if (!processoIdExistente) await tentarGarantirPasta({ tipo: "administrativo", id });
   redirect(`/processos-administrativos/${id}#demonstrativo`);
+}
+
+/** Grava período e restituição pedida dos requerimentos marcados na comparação com o demonstrativo. */
+export async function aplicarComparacaoDemonstrativo(formData: FormData) {
+  const clienteId = (formData.get("clienteId") ?? "").toString();
+  const ids = formData.getAll("id").map((v) => v.toString()).filter(Boolean);
+  let atualizados = 0;
+  for (const id of ids) {
+    if (formData.get(`aplicar_${id}`) !== "on") continue;
+    const periodo = lerPeriodoDigitado((formData.get(`periodo_${id}`) ?? "").toString());
+    const valor = lerValorEmReais(formData.get(`valor_${id}`));
+    await prisma.processoAdministrativo.update({
+      where: { id },
+      data: {
+        ...(periodo ? { competenciaInicio: periodo.inicio, competenciaFim: periodo.fim } : {}),
+        ...(valor != null ? { valorPedido: valor } : {}),
+      },
+    });
+    atualizados++;
+  }
+  revalidatePath("/processos-administrativos");
+  redirect(`/processos-administrativos?clienteId=${clienteId}&comparados=${atualizados}`);
 }

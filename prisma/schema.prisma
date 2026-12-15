@@ -588,6 +588,9 @@ model ProcessoAdministrativo {
   /// Valor pedido (ex.: restituição solicitada) e valor reconhecido/deferido pelo órgão, em R$.
   valorPedido        Float?
   valorReconhecido   Float?
+  /// Período (competências) que o requerimento abrange: "2021-11"; 13º = "2021-13".
+  competenciaInicio  String?
+  competenciaFim     String?
   resumo             String?
   observacoes        String?
   criadoEm           DateTime                     @default(now())

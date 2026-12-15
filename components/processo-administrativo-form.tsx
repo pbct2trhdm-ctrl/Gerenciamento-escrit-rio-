@@ -11,6 +11,7 @@ import {
   STATUS_PROCESSO_ADMINISTRATIVO,
 } from "@/lib/formatacao";
 import { classeInput, classeLabel, classeBotaoPrimario } from "@/lib/estilos";
+import { formatarPeriodo } from "@/lib/demonstrativo";
 
 function paraInputDate(data: Date | string | null | undefined): string {
   if (!data) return "";
@@ -174,6 +175,19 @@ export function ProcessoAdministrativoForm({
             className={classeInput}
           />
         </div>
+      </div>
+
+      <div>
+        <label className={classeLabel} htmlFor="periodo">
+          Período (competências) <span className="font-normal text-texto-secundario">(opcional)</span>
+        </label>
+        <input
+          id="periodo"
+          name="periodo"
+          defaultValue={formatarPeriodo(processoAdministrativo?.competenciaInicio, processoAdministrativo?.competenciaFim)}
+          placeholder="Ex.: 11/2021 · 13/2021 (13º salário) · 01/2022 a 12/2022 · 2022"
+          className={classeInput}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-4">

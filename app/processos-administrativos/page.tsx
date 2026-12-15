@@ -14,6 +14,7 @@ import { tierStatus } from "@/lib/urgencia";
 import { Badge } from "@/components/badge";
 import { EmptyState } from "@/components/empty-state";
 import { MarcarTodos } from "@/components/marcar-todos";
+import { formatarPeriodo, chaveCompetencia } from "@/lib/demonstrativo";
 import {
   classeInputAuto,
   classeBotaoPrimario,
@@ -56,9 +57,10 @@ export default async function ProcessosAdministrativosPage({
     visao?: string;
     criados?: string;
     repetidos?: string;
+    comparados?: string;
   }>;
 }) {
-  const { q, orgao, status, clienteId, visao, criados, repetidos } = await searchParams;
+  const { q, orgao, status, clienteId, visao, criados, repetidos, comparados } = await searchParams;
   const orgaoAtivo = orgao === "INSS" || orgao === "RECEITA_FEDERAL" ? orgao : "";
   const statusAtivo = (STATUS_PROCESSO_ADMINISTRATIVO as readonly string[]).includes(status ?? "")
     ? status!
@@ -128,6 +130,10 @@ export default async function ProcessosAdministrativosPage({
       const chave = `${p.clienteId}|${p.orgao}|${p.tipo}`;
       porChave.set(chave, [...(porChave.get(chave) ?? []), p]);
     }
+    const ordemPeriodo = (i: Item) => (i.competenciaInicio ? chaveCompetencia(i.competenciaInicio) ?? 0 : Infinity);
+    for (const itens of porChave.values()) {
+      if (itens.some((i) => i.competenciaInicio)) itens.sort((a, b) => ordemPeriodo(a) - ordemPeriodo(b));
+    }
     for (const [chave, itens] of porChave) {
       if (itens.length >= MINIMO_PARA_AGRUPAR) grupos.push({ chave, itens });
       else avulsos.push(...itens);
@@ -139,6 +145,9 @@ export default async function ProcessosAdministrativosPage({
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <h1 className={classeTituloPagina}>Processos Administrativos</h1>
         <div className="flex gap-2">
+          <Link href={`/processos-administrativos/comparar${clienteId ? `?clienteId=${clienteId}` : ""}`} className={classeBotaoSecundario}>
+            Comparar com demonstrativo
+          </Link>
           <Link href="/processos-administrativos/importar" className={classeBotaoSecundario}>
             Importar demonstrativo
           </Link>
@@ -151,6 +160,11 @@ export default async function ProcessosAdministrativosPage({
         </div>
       </div>
 
+      {comparados !== undefined && (
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          Período e restituição pedida gravados em {Number(comparados) || 0} requerimento(s).
+        </div>
+      )}
       {criados !== undefined && (
         <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           {Number(criados) === 1 ? "1 requerimento cadastrado" : `${Number(criados) || 0} requerimentos cadastrados`}
@@ -310,6 +324,7 @@ function TabelaRequerimentos({
   semCliente?: boolean;
 }) {
   const temValores = itens.some((i) => i.valorPedido != null || i.valorReconhecido != null);
+  const temPeriodo = itens.some((i) => i.competenciaInicio);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -324,6 +339,7 @@ function TabelaRequerimentos({
             {!semCliente && <th className="px-4 py-3 font-medium">Órgão</th>}
             {!semCliente && <th className="px-4 py-3 font-medium">Tipo</th>}
             <th className="px-4 py-3 font-medium">Protocolo</th>
+            {temPeriodo && <th className="px-4 py-3 font-medium">Período</th>}
             <th className="px-4 py-3 font-medium">Status</th>
             <th className="px-4 py-3 font-medium">Abertura</th>
             {temValores && <th className="px-4 py-3 font-medium text-right">Valor pedido</th>}
@@ -367,6 +383,11 @@ function TabelaRequerimentos({
                     {processo.numeroProtocolo || "—"}
                   </Link>
                 </td>
+                {temPeriodo && (
+                  <td className="px-4 py-3 tabular-nums whitespace-nowrap">
+                    {formatarPeriodo(processo.competenciaInicio, processo.competenciaFim) || "—"}
+                  </td>
+                )}
                 <td className="px-4 py-3">
                   <Badge tier={tierStatus(processo.status)}>
                     {LABEL_STATUS_PROCESSO_ADMINISTRATIVO[processo.status]}

@@ -22,6 +22,7 @@ import { LinkVoltar } from "@/components/link-voltar";
 import { SecaoAtualizacoesCliente } from "@/components/secao-atualizacoes-cliente";
 import { SecaoDocumentos } from "@/components/secao-documentos";
 import { SecaoDemonstrativo } from "@/components/secao-demonstrativo";
+import { formatarPeriodo } from "@/lib/demonstrativo";
 import {
   classeBotaoPrimario,
   classeBotaoSecundario,
@@ -155,6 +156,10 @@ export default async function ProcessoAdministrativoDetalhePage({
           </p>
         </div>
         <div>
+          <p className="text-texto-secundario">Período</p>
+          <p className="tabular-nums">{formatarPeriodo(processo.competenciaInicio, processo.competenciaFim) || "—"}</p>
+        </div>
+        <div className="col-span-3">
           {processo.valorPedido != null && processo.valorReconhecido != null && (
             <>
               <p className="text-texto-secundario">Diferença (não reconhecido)</p>

@@ -165,6 +165,9 @@ export default async function ClienteDetalhePage({
       <div className="mt-10 flex items-center justify-between mb-3">
         <h2 className={classeTituloSecao}>Processos administrativos</h2>
         <div className="flex gap-2">
+          <Link href={`/processos-administrativos/comparar?clienteId=${cliente.id}`} className={classeBotaoSecundario}>
+            Comparar com demonstrativo
+          </Link>
           <Link href={`/processos-administrativos/lote?clienteId=${cliente.id}`} className={classeBotaoSecundario}>
             Cadastrar vários
           </Link>

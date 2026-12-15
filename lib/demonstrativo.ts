@@ -154,3 +154,106 @@ export function situacaoPrescricao(
     valorProximo: soma(venceNoProximo),
   };
 }
+
+/* ───────────── Período de um requerimento (competência inicial e final) ───────────── */
+
+export type Periodo = { inicio: string; fim: string };
+
+/** "2021-11" → 202111; o 13º ("2021-13") fica depois de dezembro. */
+export function chaveCompetencia(competencia: string): number | null {
+  const m = competencia.match(/^(\d{4})-(\d{1,2})$/);
+  if (!m) return null;
+  const mes = Number(m[2]);
+  return mes >= 1 && mes <= 13 ? Number(m[1]) * 100 + mes : null;
+}
+
+const MESES: Record<string, number> = {
+  jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12,
+};
+
+function comp(ano: number, mes: number): string {
+  return `${ano}-${String(mes).padStart(2, "0")}`;
+}
+
+/**
+ * Acha as competências citadas num texto: "11/2021", "13º/2021", "13º salário de 2021",
+ * "nov/2021", "novembro de 2021", "2021-11" (não pega números de protocolo).
+ * Devolve na ordem em que aparecem, com a posição de cada uma.
+ */
+function competenciasNoTexto(texto: string): { comp: string; pos: number; fimPos: number }[] {
+  const t = texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const achados: { comp: string; pos: number; fimPos: number }[] = [];
+  const padroes: [RegExp, (m: RegExpMatchArray) => string | null][] = [
+    // 13º salário / décimo terceiro de 2021, 13º/2021, 13o 2021
+    [/(?:13\s*[ºo°]?\s*(?:salario)?|decimo\s+terceiro(?:\s+salario)?)\s*(?:\/|de|-)?\s*((?:19|20)\d{2})(?!\d)/g, (m) => comp(Number(m[1]), 13)],
+    // nov/2021, novembro de 2021
+    [/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?\s*(?:\/|de|-)?\s*((?:19|20)\d{2})(?!\d)/g, (m) => comp(Number(m[2]), MESES[m[1]])],
+    // 11/2021
+    [/(?<![\d./])(\d{1,2})\s*\/\s*((?:19|20)\d{2})(?![\d/-])/g, (m) => (Number(m[1]) >= 1 && Number(m[1]) <= 13 ? comp(Number(m[2]), Number(m[1])) : null)],
+    // 2021-11
+    [/(?<![\d./-])((?:19|20)\d{2})-(\d{2})(?![\d/-])/g, (m) => (Number(m[2]) >= 1 && Number(m[2]) <= 13 ? comp(Number(m[1]), Number(m[2])) : null)],
+  ];
+  const ocupado: [number, number][] = [];
+  for (const [re, converter] of padroes) {
+    for (const m of t.matchAll(re)) {
+      const ini = m.index ?? 0;
+      const fim = ini + m[0].length;
+      if (ocupado.some(([a, b]) => ini < b && fim > a)) continue;
+      const c = converter(m);
+      if (!c) continue;
+      ocupado.push([ini, fim]);
+      achados.push({ comp: c, pos: ini, fimPos: fim });
+    }
+  }
+  return achados.sort((a, b) => a.pos - b.pos);
+}
+
+/**
+ * Período citado num texto livre (resumo, observações): uma competência
+ * ("11/2021"), um intervalo ("01/2022 a 12/2022") ou um ano inteiro
+ * ("exercício 2022", "ano de 2022" → 01/2022 a 13º/2022). Vários avulsos → do
+ * menor ao maior.
+ */
+export function detectarPeriodo(texto: string | null | undefined): Periodo | null {
+  if (!texto) return null;
+  const achados = competenciasNoTexto(texto);
+  if (achados.length === 0) {
+    const ano = texto
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .match(/\b(?:ano(?:\s+de)?|exercicio|ano-calendario|ano calendario)\s+((?:19|20)\d{2})\b/);
+    return ano ? { inicio: comp(Number(ano[1]), 1), fim: comp(Number(ano[1]), 13) } : null;
+  }
+  const chaves = achados.map((a) => chaveCompetencia(a.comp)!);
+  const min = achados[chaves.indexOf(Math.min(...chaves))].comp;
+  const max = achados[chaves.indexOf(Math.max(...chaves))].comp;
+  return { inicio: min, fim: max };
+}
+
+/** Lê o período digitado no formulário ("11/2021", "01/2022 a 12/2022", "2022"). */
+export function lerPeriodoDigitado(texto: string | null | undefined): Periodo | null {
+  const t = (texto ?? "").trim();
+  if (!t) return null;
+  const soAno = t.match(/^((?:19|20)\d{2})$/);
+  if (soAno) return { inicio: comp(Number(soAno[1]), 1), fim: comp(Number(soAno[1]), 13) };
+  return detectarPeriodo(t);
+}
+
+/** "11/2021", "01/2022 a 13º/2022". */
+export function formatarPeriodo(inicio: string | null | undefined, fim: string | null | undefined): string {
+  if (!inicio) return "";
+  const a = formatarCompetenciaPedido(inicio);
+  return !fim || fim === inicio ? a : `${a} a ${formatarCompetenciaPedido(fim)}`;
+}
+
+/** Competências do demonstrativo dentro do período (inclusive). */
+export function competenciasNoPeriodo<T extends { competencia: string }>(linhas: T[], periodo: Periodo): T[] {
+  const a = chaveCompetencia(periodo.inicio);
+  const b = chaveCompetencia(periodo.fim);
+  if (a == null || b == null) return [];
+  return linhas.filter((l) => {
+    const k = chaveCompetencia(l.competencia);
+    return k != null && k >= a && k <= b;
+  });
+}
