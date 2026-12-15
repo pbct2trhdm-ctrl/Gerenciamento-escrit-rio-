@@ -9,6 +9,9 @@ import {
   formatarArea,
   formatarData,
   formatarVaraComarca,
+  formatarMoeda,
+  LABEL_ORGAO_PROCESSO_ADMINISTRATIVO,
+  LABEL_TIPO_PROCESSO_ADMINISTRATIVO,
 } from "@/lib/formatacao";
 import { LABEL_TRIBUNAL } from "@/lib/tribunais";
 import { excluirCliente } from "@/lib/actions/clientes";
@@ -40,6 +43,9 @@ export default async function ClienteDetalhePage({
       processosCompartilhados: {
         include: { processo: { include: { cliente: { select: { id: true, nome: true } }, ...incluirOutrosClientes } } },
       },
+      processosAdministrativos: {
+        select: { orgao: true, tipo: true, status: true, valorPedido: true, valorReconhecido: true },
+      },
     },
   });
 
@@ -51,6 +57,21 @@ export default async function ClienteDetalhePage({
     ...cliente.processos.map((p) => ({ ...p, principal: true, nomePrincipal: cliente.nome })),
     ...cliente.processosCompartilhados.map(({ processo: p }) => ({ ...p, principal: false, nomePrincipal: p.cliente.nome })),
   ].sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime());
+
+  // Administrativos resumidos por órgão + tipo (um cliente pode ter dezenas de requerimentos).
+  const resumoAdministrativos = [
+    ...cliente.processosAdministrativos
+      .reduce((mapa, p) => {
+        const chave = `${p.orgao}|${p.tipo}`;
+        const atual = mapa.get(chave) ?? { orgao: p.orgao, tipo: p.tipo, qtd: 0, emAndamento: 0, pedido: 0, reconhecido: 0 };
+        atual.qtd++;
+        if (p.status === "EM_ANALISE" || p.status === "EXIGENCIA_PENDENTE" || p.status === "RECURSO_INTERPOSTO") atual.emAndamento++;
+        atual.pedido += p.valorPedido ?? 0;
+        atual.reconhecido += p.valorReconhecido ?? 0;
+        return mapa.set(chave, atual);
+      }, new Map<string, { orgao: string; tipo: string; qtd: number; emAndamento: number; pedido: number; reconhecido: number }>())
+      .values(),
+  ];
 
   return (
     <div className="max-w-6xl">
@@ -135,6 +156,48 @@ export default async function ClienteDetalhePage({
                     </p>
                   </div>
                 </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="mt-10 flex items-center justify-between mb-3">
+        <h2 className={classeTituloSecao}>Processos administrativos</h2>
+        <div className="flex gap-2">
+          <Link href={`/processos-administrativos/lote?clienteId=${cliente.id}`} className={classeBotaoSecundario}>
+            Cadastrar vários
+          </Link>
+          <Link href={`/processos-administrativos/novo?clienteId=${cliente.id}`} className={classeBotaoSecundario}>
+            Novo
+          </Link>
+        </div>
+      </div>
+      {resumoAdministrativos.length === 0 ? (
+        <p className="text-sm text-texto-secundario">Nenhum processo administrativo.</p>
+      ) : (
+        <ul className="space-y-2">
+          {resumoAdministrativos.map((g) => (
+            <li key={`${g.orgao}|${g.tipo}`}>
+              <Link
+                href={`/processos-administrativos?clienteId=${cliente.id}&orgao=${g.orgao}`}
+                className={`flex flex-wrap items-center justify-between gap-2 ${classeCardHover}`}
+              >
+                <div>
+                  <p className="font-medium">
+                    {LABEL_ORGAO_PROCESSO_ADMINISTRATIVO[g.orgao]} · {LABEL_TIPO_PROCESSO_ADMINISTRATIVO[g.tipo]}
+                  </p>
+                  <p className="text-sm text-texto-secundario">
+                    {g.qtd} {g.qtd === 1 ? "requerimento" : "requerimentos"}
+                    {g.emAndamento > 0 && ` · ${g.emAndamento} em andamento`}
+                  </p>
+                </div>
+                {(g.pedido > 0 || g.reconhecido > 0) && (
+                  <p className="text-sm tabular-nums text-texto-secundario text-right">
+                    {g.pedido > 0 && <>Pedido {formatarMoeda(g.pedido)}</>}
+                    {g.reconhecido > 0 && <span className="block">Reconhecido {formatarMoeda(g.reconhecido)}</span>}
+                  </p>
+                )}
               </Link>
             </li>
           ))}

@@ -176,6 +176,39 @@ export function ProcessoAdministrativoForm({
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className={classeLabel} htmlFor="valorPedido">
+            {tipo === "RESTITUICAO" ? "Valor da restituição pedida (R$)" : "Valor do pedido (R$)"}
+          </label>
+          <input
+            id="valorPedido"
+            name="valorPedido"
+            type="number"
+            step="0.01"
+            min={0}
+            defaultValue={processoAdministrativo?.valorPedido ?? ""}
+            placeholder="Opcional"
+            className={classeInput}
+          />
+        </div>
+        <div>
+          <label className={classeLabel} htmlFor="valorReconhecido">
+            Valor reconhecido / deferido (R$)
+          </label>
+          <input
+            id="valorReconhecido"
+            name="valorReconhecido"
+            type="number"
+            step="0.01"
+            min={0}
+            defaultValue={processoAdministrativo?.valorReconhecido ?? ""}
+            placeholder="Preencha após a decisão"
+            className={classeInput}
+          />
+        </div>
+      </div>
+
       <div>
         <label className={classeLabel} htmlFor="processoJudicialId">
           Processo judicial vinculado (opcional)

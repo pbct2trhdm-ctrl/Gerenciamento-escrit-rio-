@@ -10,6 +10,7 @@ import {
   LABEL_RESULTADO_RECURSO_ADMINISTRATIVO,
   LABEL_TIPO_ANDAMENTO,
   formatarData,
+  formatarMoeda,
 } from "@/lib/formatacao";
 import { excluirProcessoAdministrativo } from "@/lib/actions/processos-administrativos";
 import { excluirAndamento } from "@/lib/actions/andamentos";
@@ -136,6 +137,30 @@ export default async function ProcessoAdministrativoDetalhePage({
         <div>
           <p className="text-texto-secundario">Status</p>
           <p>{LABEL_STATUS_PROCESSO_ADMINISTRATIVO[processo.status]}</p>
+        </div>
+        <div>
+          <p className="text-texto-secundario">
+            {processo.tipo === "RESTITUICAO" ? "Restituição pedida" : "Valor do pedido"}
+          </p>
+          <p className="tabular-nums">
+            {processo.valorPedido != null ? formatarMoeda(processo.valorPedido) : "—"}
+          </p>
+        </div>
+        <div>
+          <p className="text-texto-secundario">Valor reconhecido</p>
+          <p className="tabular-nums">
+            {processo.valorReconhecido != null ? formatarMoeda(processo.valorReconhecido) : "—"}
+          </p>
+        </div>
+        <div>
+          {processo.valorPedido != null && processo.valorReconhecido != null && (
+            <>
+              <p className="text-texto-secundario">Diferença (não reconhecido)</p>
+              <p className="tabular-nums">
+                {formatarMoeda(Math.max(0, processo.valorPedido - processo.valorReconhecido))}
+              </p>
+            </>
+          )}
         </div>
         <div className="col-span-3">
           <p className="text-texto-secundario">Resumo</p>

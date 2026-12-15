@@ -395,6 +395,16 @@ export function formatarVaraComarca(
   return "Vara/comarca não informada";
 }
 
+/** Lê um valor em reais ("35200.50", "35.200,50", "R$ 1.234,56"); vazio ou inválido → null. */
+export function lerValorEmReais(valor: unknown): number | null {
+  let texto = (valor ?? "").toString().trim().replace(/[R$\s]/g, "");
+  if (!texto) return null;
+  if (texto.includes(",")) texto = texto.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(texto)) texto = texto.replace(/\./g, "");
+  const numero = Number(texto);
+  return Number.isFinite(numero) && numero >= 0 ? Math.round(numero * 100) / 100 : null;
+}
+
 export function formatarMoeda(valor: number): string {
   return valor.toLocaleString("pt-BR", {
     style: "currency",

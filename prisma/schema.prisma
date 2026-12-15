@@ -584,6 +584,9 @@ model ProcessoAdministrativo {
   status             StatusProcessoAdministrativo @default(EM_ANALISE)
   dataAbertura       DateTime
   dataDecisao        DateTime?
+  /// Valor pedido (ex.: restituição solicitada) e valor reconhecido/deferido pelo órgão, em R$.
+  valorPedido        Float?
+  valorReconhecido   Float?
   resumo             String?
   observacoes        String?
   criadoEm           DateTime                     @default(now())

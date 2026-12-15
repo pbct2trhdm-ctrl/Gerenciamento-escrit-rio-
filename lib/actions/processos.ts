@@ -5,7 +5,7 @@ import { tentarGarantirPasta } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { TODOS_TRIBUNAIS } from "@/lib/tribunais";
-import { RITOS_POR_JURISDICAO, GRAUS_PROCESSO } from "@/lib/formatacao";
+import { RITOS_POR_JURISDICAO, GRAUS_PROCESSO, lerValorEmReais } from "@/lib/formatacao";
 import { revisarPrazosGeradosDoProcesso } from "@/lib/prazo-publicacao";
 import type { Tribunal, Jurisdicao, Rito } from "@/app/generated/prisma/client";
 
@@ -93,11 +93,7 @@ function validarGrau(valor: FormDataEntryValue | null) {
 
 /** Valor da causa em reais (aceita "35200.50" ou "35.200,50"); vazio → null. */
 function valorCausaDe(valor: FormDataEntryValue | null): number | null {
-  let texto = (valor ?? "").toString().trim().replace(/[R$\s]/g, "");
-  if (!texto) return null;
-  if (texto.includes(",")) texto = texto.replace(/\./g, "").replace(",", ".");
-  const numero = Number(texto);
-  return Number.isFinite(numero) && numero >= 0 ? Math.round(numero * 100) / 100 : null;
+  return lerValorEmReais(valor);
 }
 
 /** Valor da causa e justiça gratuita do formulário do processo. */

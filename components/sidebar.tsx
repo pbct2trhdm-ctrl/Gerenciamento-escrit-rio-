@@ -69,7 +69,7 @@ const itensInferiores = [
 ];
 
 function estaAtivo(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function Contador({ contador, ativo = false }: { contador?: Contador; ativo?: boolean }) {
