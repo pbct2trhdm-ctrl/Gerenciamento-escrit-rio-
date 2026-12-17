@@ -1,6 +1,6 @@
 # Avisos de terceiros
 
-Partes deste sistema foram adaptadas do **Rito** (https://github.com/matheusmongarde/rito): regras de contagem no recesso forense (`lib/prazos.ts`), número CNJ e índices do DataJud (`lib/cnj.ts`), cliente do DataJud (`lib/datajud.ts`), modelos e encadeamento do cronograma (`lib/cronograma.ts`) e a ideia da agenda em grade semanal (`components/grade-semana.tsx`). O Rito é distribuído sob a licença MIT:
+Partes deste sistema foram adaptadas do **Rito** (https://github.com/matheusmongarde/rito): regras de contagem no recesso forense (`lib/prazos.ts`), número CNJ e índices do DataJud (`lib/cnj.ts`), cliente do DataJud (`lib/datajud.ts`), modelos e encadeamento do cronograma (`lib/cronograma.ts`) a ideia da agenda em grade semanal (`components/grade-semana.tsx`), a validação de CPF/CNPJ alfanumérico (`lib/documento.ts`), a certidão oficial do DJEN (`lib/certidao.ts`, `lib/djen.ts`), e as ideias do painel "o que pede atenção" (`lib/atencao.ts`), do acervo de decisões (`lib/acervo.ts`), da jurimetria da carteira (`lib/jurimetria.ts`), dos lembretes ao cliente (`lib/lembretes-cliente.ts`) e do acesso de fora do escritório via Cloudflare Tunnel (`proxy.ts`, `lib/acesso.ts`, `ACESSO-REMOTO.md`). O Rito é distribuído sob a licença MIT:
 
 ```
 MIT License
