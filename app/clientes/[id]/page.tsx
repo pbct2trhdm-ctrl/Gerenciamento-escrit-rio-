@@ -1,3 +1,4 @@
+import { normalizarTelefoneWhatsapp } from "@/lib/whatsapp";
 import Link from "next/link";
 import { incluirOutrosClientes } from "@/lib/clientes-processo";
 import { SecaoDocumentos } from "@/components/secao-documentos";
@@ -47,6 +48,7 @@ export default async function ClienteDetalhePage({
       processosAdministrativos: {
         select: { orgao: true, tipo: true, status: true, valorPedido: true, valorReconhecido: true },
       },
+      lembretes: { orderBy: { enviadoEm: "desc" }, take: 5 },
     },
   });
 
@@ -111,6 +113,34 @@ export default async function ClienteDetalhePage({
         <div>
           <p className="text-texto-secundario">Observações</p>
           <p className="whitespace-pre-wrap">{cliente.observacoes || "—"}</p>
+        </div>
+        <div className="col-span-2 border-t border-borda-suave pt-3">
+          <p className="text-texto-secundario">Lembretes por WhatsApp</p>
+          {cliente.lembretesWhatsapp ? (
+            <p>
+              Autorizados
+              {cliente.lembretesAutorizadosEm &&
+                ` em ${cliente.lembretesAutorizadosEm.toLocaleDateString("pt-BR", { timeZone: "America/Belem" })}`}
+              {!normalizarTelefoneWhatsapp(cliente.telefone) && (
+                <span className="ml-1 text-xs text-red-700">— mas o telefone do cadastro não é um celular válido.</span>
+              )}
+            </p>
+          ) : (
+            <p>Não autorizados (marque no cadastro, se o cliente concordar).</p>
+          )}
+          {cliente.lembretes.length > 0 && (
+            <ul className="mt-2 space-y-1 text-xs">
+              {cliente.lembretes.map((l) => (
+                <li key={l.id} title={l.mensagem}>
+                  <span className={l.status === "ENVIADO" ? "text-tranquilo" : "text-critico"}>
+                    {l.status === "ENVIADO" ? "Enviado" : "Não enviado"}
+                  </span>{" "}
+                  em {l.enviadoEm.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Belem" })} · {l.chave.startsWith("audiencia") ? "audiência" : "reunião"}
+                  {l.erro && <span className="text-texto-secundario"> ({l.erro})</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 

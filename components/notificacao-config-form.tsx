@@ -143,6 +143,67 @@ export function NotificacaoConfigForm({
         </div>
       )}
 
+      <fieldset className="space-y-3 rounded-2xl border border-borda-suave bg-superficie p-4">
+        <legend className="px-1 text-sm font-semibold">Lembretes aos clientes</legend>
+        <label className="flex items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            name="lembretesClienteAtivos"
+            defaultChecked={configuracao?.lembretesClienteAtivos ?? false}
+            className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+          />
+          <span>
+            <span className="font-medium">Enviar lembretes de audiência e reunião aos clientes</span>
+            <span className="block text-xs text-texto-secundario">
+              Só para os clientes marcados com &quot;autorizou receber lembretes&quot; no cadastro, sempre entre 8h e 20h,
+              uma vez por compromisso (se for remarcado, sai um lembrete novo). Usa este mesmo WhatsApp.
+            </span>
+          </span>
+        </label>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className={classeLabel} htmlFor="horasAntesAudiencia">
+              Audiência: avisar com (horas)
+            </label>
+            <input
+              id="horasAntesAudiencia"
+              name="horasAntesAudiencia"
+              type="number"
+              min={2}
+              max={168}
+              defaultValue={configuracao?.horasAntesAudiencia ?? 48}
+              className={classeInput}
+            />
+          </div>
+          <div>
+            <label className={classeLabel} htmlFor="horasAntesReuniao">
+              Reunião: avisar com (horas)
+            </label>
+            <input
+              id="horasAntesReuniao"
+              name="horasAntesReuniao"
+              type="number"
+              min={2}
+              max={168}
+              defaultValue={configuracao?.horasAntesReuniao ?? 24}
+              className={classeInput}
+            />
+          </div>
+        </div>
+        <details className="text-xs text-texto-secundario">
+          <summary className="cursor-pointer">Ver exemplo de mensagem</summary>
+          <p className="mt-2 whitespace-pre-line rounded-lg bg-fundo p-3">
+            {`Olá, Maria!
+
+Aqui é do escritório do Dr. Igor Pastana Mota. Lembrete: sua audiência no processo 0801234-56.2026.8.14.0301 é amanhã (18/12), às 09:00.
+
+Será por videoconferência. Link: https://…
+
+Chegue (ou entre na sala virtual) com 15 minutos de antecedência e leve documento com foto. Qualquer dúvida, responda esta mensagem.`}
+          </p>
+        </details>
+      </fieldset>
+
       <button type="submit" className={classeBotaoPrimario}>
         Salvar configurações
       </button>

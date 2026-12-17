@@ -40,6 +40,9 @@ export async function salvarConfiguracaoNotificacoes(formData: FormData) {
     instanciaId,
     credencialApi,
     clientTokenApi,
+    lembretesClienteAtivos: formData.get("lembretesClienteAtivos") === "on",
+    horasAntesAudiencia: Math.min(168, Math.max(2, Number(formData.get("horasAntesAudiencia")) || 48)),
+    horasAntesReuniao: Math.min(168, Math.max(2, Number(formData.get("horasAntesReuniao")) || 24)),
   };
 
   await prisma.configuracaoNotificacao.upsert({

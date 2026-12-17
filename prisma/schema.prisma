@@ -354,6 +354,26 @@ model Cliente {
   compromissos Compromisso[]
   /// Processos em que este cliente participa sem ser o cliente principal.
   processosCompartilhados ProcessoCliente[]
+  /// O cliente autorizou receber lembretes de audiência e reunião por WhatsApp (LGPD).
+  lembretesWhatsapp       Boolean   @default(false)
+  lembretesAutorizadosEm  DateTime?
+  lembretes               LembreteCliente[]
+}
+
+/// Lembrete de audiência/reunião enviado ao cliente pelo WhatsApp.
+model LembreteCliente {
+  id         String   @id @default(cuid())
+  clienteId  String
+  cliente    Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  /// "audiencia:<prazoId>:<data>" ou "reuniao:<compromissoId>:<data>" — remarcado, gera um novo lembrete.
+  chave      String
+  enviadoEm  DateTime @default(now())
+  status     StatusNotificacao
+  mensagem   String
+  erro       String?
+
+  @@unique([clienteId, chave])
+  @@index([enviadoEm])
 }
 
 model Processo {
@@ -469,6 +489,10 @@ model ConfiguracaoNotificacao {
   clientTokenApi         String?
   /// Dia (início, hora local) em que o resumo da agenda do dia já foi enviado — evita repetir.
   agendaEnviadaEm        DateTime?
+  /// Lembretes automáticos aos clientes que autorizaram (audiência e reunião).
+  lembretesClienteAtivos Boolean              @default(false)
+  horasAntesAudiencia    Int                  @default(48)
+  horasAntesReuniao      Int                  @default(24)
   atualizadoEm           DateTime             @updatedAt
 }
 

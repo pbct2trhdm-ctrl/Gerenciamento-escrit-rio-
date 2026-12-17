@@ -34,6 +34,7 @@ export async function criarCliente(formData: FormData) {
       telefone: textoOuNull(formData.get("telefone")),
       email: textoOuNull(formData.get("email")),
       observacoes: textoOuNull(formData.get("observacoes")),
+      ...(formData.get("lembretesWhatsapp") === "on" ? { lembretesWhatsapp: true, lembretesAutorizadosEm: new Date() } : {}),
     },
   });
 
@@ -50,9 +51,16 @@ export async function atualizarCliente(id: string, formData: FormData) {
     throw new Error("Nome é obrigatório");
   }
 
+  const autorizou = formData.get("lembretesWhatsapp") === "on";
+  const anterior = await prisma.cliente.findUnique({ where: { id }, select: { lembretesWhatsapp: true } });
+
   await prisma.cliente.update({
     where: { id },
     data: {
+      lembretesWhatsapp: autorizou,
+      // Data da autorização: registrada quando passa de "não" para "sim" (prova do consentimento).
+      ...(autorizou && !anterior?.lembretesWhatsapp ? { lembretesAutorizadosEm: new Date() } : {}),
+      ...(!autorizou ? { lembretesAutorizadosEm: null } : {}),
       nome,
       tipo,
       cpfCnpj: documentoDe(formData.get("cpfCnpj"), tipo),

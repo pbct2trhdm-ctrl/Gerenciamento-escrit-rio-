@@ -5,6 +5,7 @@ import { formatarData } from "@/lib/formatacao";
 import { enviarWhatsapp, normalizarTelefoneWhatsapp, type ProvedorWhatsapp } from "@/lib/whatsapp";
 import { diaDeIso, hojeIso, itensDaAgenda, somarDias, type ItemAgenda } from "@/lib/agenda";
 import { LABEL_TIPO_COMPROMISSO, formatarHorario } from "@/lib/formatacao";
+import { enviarLembretesAosClientes, type ResumoLembretes } from "@/lib/lembretes-cliente";
 
 export type ResumoVerificacao = {
   executado: boolean;
@@ -12,6 +13,7 @@ export type ResumoVerificacao = {
   processados: number;
   enviados: number;
   falhas: number;
+  lembretesClientes?: ResumoLembretes;
 };
 
 function horarioJaChegou(horarioDisparo: string, agora: Date): boolean {
@@ -114,6 +116,25 @@ export async function verificarEDispararNotificacoes(
     };
   }
 
+  // Lembretes aos clientes têm horário próprio (8h–20h), independente do horário dos avisos ao escritório.
+  const lembretesClientes = config.lembretesClienteAtivos
+    ? await enviarLembretesAosClientes(
+        {
+          provedor: config.provedor as ProvedorWhatsapp,
+          urlBaseApi: config.urlBaseApi,
+          instanciaId: config.instanciaId,
+          credencialApi: config.credencialApi,
+          clientTokenApi: config.clientTokenApi,
+          horasAntesAudiencia: config.horasAntesAudiencia,
+          horasAntesReuniao: config.horasAntesReuniao,
+        },
+        agora
+      ).catch((erro) => {
+        console.error("Falha nos lembretes aos clientes:", erro);
+        return undefined;
+      })
+    : undefined;
+
   if (!horarioJaChegou(config.horarioDisparo, agora)) {
     return {
       executado: false,
@@ -121,6 +142,7 @@ export async function verificarEDispararNotificacoes(
       processados: 0,
       enviados: 0,
       falhas: 0,
+      lembretesClientes,
     };
   }
 
@@ -191,5 +213,5 @@ export async function verificarEDispararNotificacoes(
     });
   }
 
-  return { executado: true, processados, enviados, falhas };
+  return { executado: true, processados, enviados, falhas, lembretesClientes };
 }

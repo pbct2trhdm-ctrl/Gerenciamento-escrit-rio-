@@ -55,6 +55,22 @@ export function ClienteForm({
         </div>
       </div>
 
+      <label className="flex items-start gap-2.5 rounded-xl border border-borda-suave bg-superficie px-3 py-2.5 text-sm">
+        <input
+          type="checkbox"
+          name="lembretesWhatsapp"
+          defaultChecked={cliente?.lembretesWhatsapp ?? false}
+          className="mt-0.5 h-4 w-4 accent-[var(--color-accent)]"
+        />
+        <span>
+          <span className="font-medium">O cliente autorizou receber lembretes por WhatsApp</span>
+          <span className="block text-xs text-texto-secundario">
+            Lembrete automático de audiência e de reunião no telefone acima (LGPD: marque só com a autorização do cliente;
+            desmarque se ele pedir para parar). Os envios precisam estar ligados em Configurações.
+          </span>
+        </span>
+      </label>
+
       <div>
         <label className={classeLabel} htmlFor="observacoes">
           Observações
