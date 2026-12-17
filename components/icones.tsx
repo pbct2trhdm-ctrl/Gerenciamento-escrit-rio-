@@ -103,3 +103,30 @@ export function IconeSino({ className = base }: IconeProps) {
     </svg>
   );
 }
+
+export function IconeAtencao({ className = base }: IconeProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+      <path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0Z" strokeLinejoin="round" />
+      <path d="M12 9.5v4.5M12 17.2v.1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconeDecisoes({ className = base }: IconeProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+      <path d="M12 4v16M7 20h10M5 7h14" strokeLinecap="round" />
+      <path d="m5 7-3 6a3 3 0 0 0 6 0L5 7ZM19 7l-3 6a3 3 0 0 0 6 0l-3-6Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function IconeJurimetria({ className = base }: IconeProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" className={className}>
+      <path d="M4 20h16" strokeLinecap="round" />
+      <path d="M7 16v-5M12 16V7M17 16v-8" strokeLinecap="round" strokeWidth="2.5" />
+    </svg>
+  );
+}

@@ -23,6 +23,7 @@ import {
   type StatusDjen,
 } from "@/components/destaques-resumo";
 import { NOME_ADVOGADO } from "@/lib/escritorio";
+import { pontosDeAtencao } from "@/lib/atencao";
 
 const FILTROS = ["hoje", "semana", "conferir", "todos"] as const;
 type Filtro = (typeof FILTROS)[number];
@@ -100,6 +101,7 @@ export default async function ResumoPage({
     cumpridosNoMes,
     cumpridosNaSemana,
     configuracaoDjen,
+    atencao,
   ] = await Promise.all([
       prisma.prazo.findMany({
         where: { status: "PENDENTE" },
@@ -133,6 +135,7 @@ export default async function ResumoPage({
         select: { dataFinal: true },
       }),
       prisma.configuracaoPublicacoes.findUnique({ where: { id: 1 } }),
+      pontosDeAtencao(agora),
     ]);
 
   const prazos = prazosPendentes.map((prazo) => {
@@ -432,6 +435,40 @@ export default async function ResumoPage({
                       </div>
                     </li>
                   ))}
+                </ul>
+              </section>
+            )}
+
+            {atencao.total > 0 && (
+              <section>
+                <TituloSecao
+                  acao={
+                    <Link href="/atencao" className="text-sm font-medium tracking-normal text-accent">
+                      Ver tudo
+                    </Link>
+                  }
+                >
+                  Pede atenção · {atencao.total}
+                </TituloSecao>
+                <ul className={`divide-y divide-slate-100 text-sm ${classePainel}`}>
+                  {(
+                    [
+                      ["decisoes", atencao.decisoesSemPrazo.length, "decisão sem prazo", "decisões sem prazo", "text-critico"],
+                      ["publicacoes", atencao.publicacoesEsquecidas.length, "publicação não lida há dias", "publicações não lidas há dias", "text-atencao"],
+                      ["parados", atencao.parados.length, "processo parado (90+ dias)", "processos parados (90+ dias)", "text-atencao"],
+                      ["administrativos", atencao.administrativosParados.length, "administrativo parado", "administrativos parados", "text-atencao"],
+                      ["incompletos", atencao.incompletos.length, "processo com cadastro incompleto", "processos com cadastro incompleto", ""],
+                    ] as const
+                  )
+                    .filter(([, n]) => n > 0)
+                    .map(([ancora, n, um, varios, cor]) => (
+                      <li key={ancora}>
+                        <Link href={`/atencao#${ancora}`} className="flex justify-between gap-3 px-3 py-2.5 hover:bg-fundo">
+                          <span className={cor}>{n === 1 ? um : varios}</span>
+                          <span className={`font-semibold tabular-nums ${cor}`}>{n}</span>
+                        </Link>
+                      </li>
+                    ))}
                 </ul>
               </section>
             )}
