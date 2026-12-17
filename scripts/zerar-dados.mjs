@@ -61,4 +61,10 @@ if (existsSync(anexos)) {
   for (const nome of arquivos) rmSync(path.join(anexos, nome), { recursive: true, force: true });
   console.log(`  • anexos internos: ${arquivos.length} arquivo(s) apagado(s)`);
 }
+const certidoes = path.join(raiz, "storage", "certidoes");
+if (existsSync(certidoes)) {
+  const arquivos = readdirSync(certidoes);
+  for (const nome of arquivos) rmSync(path.join(certidoes, nome), { recursive: true, force: true });
+  console.log(`  • certidões do DJEN: ${arquivos.length} arquivo(s) apagado(s)`);
+}
 console.log("Conteúdo apagado. Configurações mantidas.");

@@ -17,6 +17,8 @@ const BASE_URL = "https://comunicaapi.pje.jus.br/api/v1/comunicacao";
 
 export type PublicacaoDjenNormalizada = {
   idExterno: string;
+  /** Identifica a certidão oficial da comunicação (GET /comunicacao/{hash}/certidao). */
+  hash: string | null;
   numeroProcesso: string | null;
   dataPublicacao: Date;
   tribunalOrgao: string;
@@ -59,8 +61,10 @@ function normalizarItem(item: PublicacaoDjenBruta): PublicacaoDjenNormalizada | 
   const texto = primeiroTexto(item, ["texto", "conteudo"]);
   const numeroProcesso = primeiroTexto(item, ["numero_processo", "numeroProcesso"]) || null;
 
+  const hash = primeiroTexto(item, ["hash"]);
   return {
     idExterno,
+    hash: /^[A-Za-z0-9_-]{1,200}$/.test(hash) ? hash : null,
     numeroProcesso,
     dataPublicacao: dataTexto ? parseDataPublicacao(dataTexto) : new Date(),
     tribunalOrgao,
@@ -154,4 +158,41 @@ export async function buscarPublicacoesDjen(
 export function extrairNumeroProcesso(texto: string): string | null {
   const match = texto.match(/\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/);
   return match ? match[0] : null;
+}
+
+/** Uma certidão de verdade tem dezenas de KB; mais que isso não é certidão. */
+const TAMANHO_MAXIMO_CERTIDAO = 10 * 1024 * 1024;
+
+/**
+ * Baixa a certidão oficial (PDF) de uma comunicação do DJEN pelo hash — o
+ * comprovante de que a intimação foi disponibilizada, aceito como prova.
+ * API pública, sem chave: GET /api/v1/comunicacao/{hash}/certidao.
+ * Adaptado do Rito (https://github.com/matheusmongarde/rito, licença MIT).
+ */
+export async function baixarCertidaoDjen(hash: string): Promise<Uint8Array> {
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(hash)) throw new Error("Esta publicação não tem o código da certidão no DJEN.");
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${BASE_URL}/${encodeURIComponent(hash)}/certidao`, {
+      headers: {
+        Accept: "application/pdf",
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+      },
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (erro) {
+    const tempo = erro instanceof Error && erro.name === "TimeoutError";
+    throw new Error(`O DJEN não respondeu${tempo ? " a tempo" : ""}. Tente de novo em alguns minutos.`);
+  }
+  if (resposta.status === 404) throw new Error("O DJEN não tem certidão para esta comunicação.");
+  if (resposta.status === 429) throw new Error("O DJEN pediu para esperar (limite de consultas). Tente de novo em alguns minutos.");
+  if (!resposta.ok) throw new Error(`O DJEN deu erro ao gerar a certidão (código ${resposta.status}).`);
+  const bytes = new Uint8Array(await resposta.arrayBuffer());
+  if (bytes.length > TAMANHO_MAXIMO_CERTIDAO) throw new Error("O arquivo devolvido pelo DJEN é grande demais para ser uma certidão.");
+  // Só aceita um PDF de verdade: nunca arquiva uma página de erro como se fosse a certidão.
+  if (Buffer.from(bytes.subarray(0, 5)).toString("latin1") !== "%PDF-") {
+    throw new Error("O DJEN não devolveu um PDF de certidão. Tente de novo mais tarde.");
+  }
+  return bytes;
 }

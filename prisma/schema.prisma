@@ -499,6 +499,11 @@ model Publicacao {
   prazoADefinir                 Boolean                 @default(false)
   /// Motivo de não ter gerado prazo (ex.: prazo dirigido à parte contrária).
   observacaoPrazo               String?
+  /// "hash" da comunicação no DJEN: identifica a certidão oficial (PDF) da publicação.
+  hashDjen                      String?
+  /// Certidão oficial baixada do DJEN (caminho relativo, em storage/certidoes) — prova da intimação.
+  certidaoCaminho               String?
+  certidaoBaixadaEm             DateTime?
   prazos                        Prazo[]
   criadoEm                     DateTime                @default(now())
 }

@@ -75,9 +75,21 @@ export default async function PublicacaoDetalhePage({
           {LABEL_STATUS_VINCULO_PUBLICACAO[publicacao.statusVinculo]}
         </Badge>
       </div>
-      <p className="text-texto-secundario mb-6 tabular-nums">
-        {formatarData(publicacao.dataPublicacao)}
-      </p>
+      <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-texto-secundario tabular-nums">{formatarData(publicacao.dataPublicacao)}</p>
+        <a
+          href={`/api/publicacoes/${publicacao.id}/certidao`}
+          target="_blank"
+          rel="noopener"
+          className="text-sm font-medium text-accent underline"
+          title="Comprovante oficial do DJEN de que a comunicação foi disponibilizada (PDF). Fica guardado no sistema e na pasta do processo."
+        >
+          {publicacao.certidaoCaminho ? "Abrir a certidão do DJEN (PDF)" : "Baixar a certidão oficial do DJEN (PDF)"}
+        </a>
+        {publicacao.certidaoBaixadaEm && (
+          <span className="text-xs text-texto-secundario">guardada em {formatarData(publicacao.certidaoBaixadaEm)}</span>
+        )}
+      </div>
 
       <div className={`text-sm space-y-4 mb-6 ${classeCard}`}>
         <div>

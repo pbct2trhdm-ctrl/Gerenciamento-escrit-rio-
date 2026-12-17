@@ -188,9 +188,15 @@ async function importarItens(
   for (const item of itens) {
     const jaExiste = await prisma.publicacao.findUnique({
       where: { idExternoDjen: item.idExterno },
-      select: { id: true },
+      select: { id: true, hashDjen: true },
     });
-    if (jaExiste) continue;
+    if (jaExiste) {
+      // Publicações importadas antes de guardar o hash ganham o código da certidão aqui.
+      if (!jaExiste.hashDjen && item.hash) {
+        await prisma.publicacao.update({ where: { id: jaExiste.id }, data: { hashDjen: item.hash } });
+      }
+      continue;
+    }
 
     const antiga = opcoes.historico && item.dataPublicacao < limiteRecente;
     const numeroProcessoIdentificado =
@@ -199,6 +205,7 @@ async function importarItens(
     const publicacao = await prisma.publicacao.create({
       data: {
         idExternoDjen: item.idExterno,
+        hashDjen: item.hash,
         numeroProcessoIdentificado,
         dataPublicacao: item.dataPublicacao,
         tribunalOrgao: item.tribunalOrgao,

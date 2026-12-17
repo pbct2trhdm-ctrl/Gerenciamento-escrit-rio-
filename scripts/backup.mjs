@@ -15,6 +15,7 @@ const PROJECT_ROOT = path.resolve(__dirname, "..");
 
 const DB_PATH = path.join(PROJECT_ROOT, "dev.db");
 const ANEXOS_DIR = path.join(PROJECT_ROOT, "storage", "anexos");
+const CERTIDOES_DIR = path.join(PROJECT_ROOT, "storage", "certidoes");
 const LOCAL_BACKUP_DIR = process.env.BACKUP_LOCAL_DIR
   ? path.resolve(process.env.BACKUP_LOCAL_DIR)
   : path.join(PROJECT_ROOT, "backups");
@@ -46,6 +47,9 @@ function criarZip(destino) {
 
     if (existsSync(ANEXOS_DIR)) {
       arquivo.directory(ANEXOS_DIR, "anexos");
+    }
+    if (existsSync(CERTIDOES_DIR)) {
+      arquivo.directory(CERTIDOES_DIR, "certidoes");
     }
 
     arquivo.finalize();

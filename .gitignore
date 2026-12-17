@@ -49,4 +49,5 @@ next-env.d.ts
 
 # anexos de andamentos e backups locais (dados do usuário, não versionados)
 /storage/anexos
+/storage/certidoes
 /backups
