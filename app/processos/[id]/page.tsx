@@ -138,13 +138,22 @@ export default async function ProcessoDetalhePage({
         <h1 className={classeTituloPagina}>
           {processo.numeroProcesso ?? "Processo sem número"}
         </h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link
             href={`/processos/${processo.id}/atualizacoes/nova`}
             className={classeBotaoPrimario}
           >
             Atualizar cliente
           </Link>
+          {processo.numeroProcesso && (
+            <Link
+              href={`/processos/${processo.id}/pje`}
+              className={classeBotaoSecundario}
+              title="Partes, valor da causa e documentos direto do PJe (MNI do CNJ)"
+            >
+              Ver no PJe
+            </Link>
+          )}
           <Link href={`/processos/${processo.id}/editar`} className={classeBotaoSecundario}>
             Editar
           </Link>
@@ -449,11 +458,13 @@ export default async function ProcessoDetalhePage({
                   }`
                 : "ainda não consultado — a consulta automática roda junto com a busca de publicações."}
           </span>
-          <form action={consultarDatajudAgora.bind(null, processo.id)}>
-            <BotaoEnvio className={`${classeBotaoSecundario} !py-1 text-xs`} textoAguardando="Consultando…">
-              Consultar agora
-            </BotaoEnvio>
-          </form>
+          <div className="flex flex-wrap gap-2">
+            <form action={consultarDatajudAgora.bind(null, processo.id)}>
+              <BotaoEnvio className={`${classeBotaoSecundario} !py-1 text-xs`} textoAguardando="Consultando…">
+                Consultar agora
+              </BotaoEnvio>
+            </form>
+          </div>
         </div>
 
         {processo.andamentos.length === 0 ? (

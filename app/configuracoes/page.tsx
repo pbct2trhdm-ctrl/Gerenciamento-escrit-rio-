@@ -22,11 +22,12 @@ import { sugerirRaiz, pastasDoOneDrive } from "@/lib/pastas";
 import { SeletorPastaOneDrive } from "@/components/seletor-pasta-onedrive";
 import Link from "next/link";
 import { SecaoAcesso } from "@/components/secao-acesso";
+import { SecaoMni } from "@/components/secao-mni";
 
 export default async function ConfiguracoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pastas?: string; motivo?: string; clientes?: string; processos?: string; copiados?: string; falhas?: string; datajud?: string; consultados?: string; importados?: string; acesso?: string }>;
+  searchParams: Promise<{ pastas?: string; motivo?: string; clientes?: string; processos?: string; copiados?: string; falhas?: string; datajud?: string; consultados?: string; importados?: string; acesso?: string; mni?: string }>;
 }) {
   const retornoPastas = await searchParams;
   const pastasOneDrive = pastasDoOneDrive();
@@ -131,6 +132,8 @@ export default async function ConfiguracoesPage({
       </div>
 
       <SecaoDatajud retorno={retornoPastas} />
+
+      <SecaoMni retorno={retornoPastas.mni} />
 
       <SecaoAcesso retorno={retornoPastas.acesso} />
 

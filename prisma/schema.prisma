@@ -921,3 +921,19 @@ model ProcessoCliente {
   @@id([processoId, clienteId])
   @@index([clienteId])
 }
+
+/// Consulta ao PJe pelo MNI (CNJ): credencial pessoal do advogado e endereço do MNI de cada tribunal.
+model ConfiguracaoMni {
+  id               Int      @id @default(1)
+  /// CPF do advogado (só dígitos) — idConsultante do MNI.
+  cpf              String?
+  /// Senha do PJe, cifrada (AES-256-GCM) com a chave em storage/mni/chave.
+  senhaCifrada     String?
+  /// Certificado A1 (.pfx) em storage/mni/certificado.pfx; a senha dele, cifrada.
+  certificadoNome  String?
+  certificadoSenhaCifrada String?
+  certificadoValidoAte    DateTime?
+  /// JSON { "TJPA": "https://.../pje/intercomunicacao", ... }
+  enderecos        String   @default("{}")
+  atualizadoEm     DateTime @updatedAt
+}

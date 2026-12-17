@@ -51,4 +51,5 @@ next-env.d.ts
 /storage/anexos
 /storage/certidoes
 /storage/acesso.json
+/storage/mni
 /backups

@@ -145,6 +145,10 @@ O modelo de dados não possui campos de usuário/autenticação, mas foi desenha
 - **Acervo de decisões** (`/decisoes`): sentenças, acórdãos e decisões recebidas, com o resultado lido do dispositivo e busca por palavras.
 - **Jurimetria** (`/jurimetria`): carteira por área, cliente, tribunal, comarca e ano; tempo até a sentença; resultado de mérito; administrativos por órgão.
 
+## PJe pelo MNI (experimental)
+
+Em Configurações → PJe (MNI): CPF, senha do PJe (cifrada com chave que fica só neste computador, em `storage/mni/chave`), certificado A1 opcional e o endereço do PJe de cada tribunal. Na tela do processo, "Ver no PJe" consulta pelo MNI 2.2.2 (consultarProcesso — só leitura, não registra ciência): órgão julgador, valor da causa, partes e documentos; cada documento aberto é guardado e copiado para a pasta do processo. Muitos tribunais só liberam o MNI para credenciados — a mensagem de erro diz quando é o caso.
+
 ## Acesso de fora do escritório
 
 No Mac e no Wi-Fi do escritório o sistema abre direto; pela internet (Cloudflare Tunnel) pede a senha definida em Configurações. A senha (hash scrypt) e o segredo das sessões ficam em `storage/acesso.json`. Passo a passo em `ACESSO-REMOTO.md`.
