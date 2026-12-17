@@ -15,6 +15,7 @@ import {
   IconeConfiguracoes,
   IconeAgenda,
   IconeAtencao,
+  IconeDecisoes,
 } from "@/components/icones";
 import { BuscaRapida } from "@/components/busca-rapida";
 import { SinoAvisos } from "@/components/sino-avisos";
@@ -41,7 +42,10 @@ const secoes = [
   },
   {
     titulo: "Análises",
-    itens: [{ href: "/atencao", label: "O que pede atenção", Icone: IconeAtencao }],
+    itens: [
+      { href: "/atencao", label: "O que pede atenção", Icone: IconeAtencao },
+      { href: "/decisoes", label: "Acervo de decisões", Icone: IconeDecisoes },
+    ],
   },
   {
     titulo: "Escritório",
