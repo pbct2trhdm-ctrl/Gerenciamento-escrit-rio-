@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { nomeDoPrazo } from "@/lib/exibicao-prazo";
 import { diasRestantes } from "@/lib/prazos";
-import { LABEL_TIPO_PRAZO, formatarData } from "@/lib/formatacao";
+import { formatarData } from "@/lib/formatacao";
 import { enviarWhatsapp, normalizarTelefoneWhatsapp, type ProvedorWhatsapp } from "@/lib/whatsapp";
 import { diaDeIso, hojeIso, itensDaAgenda, somarDias, type ItemAgenda } from "@/lib/agenda";
 import { LABEL_TIPO_COMPROMISSO, formatarHorario } from "@/lib/formatacao";
@@ -26,6 +27,7 @@ function inicioDoDiaLocal(data: Date): Date {
 
 function montarMensagem(prazo: {
   tipo: string;
+  observacoes: string | null;
   dataFinal: Date;
   processo: { numeroProcesso: string | null; cliente: { nome: string } };
 }, diasRestantesPrazo: number): string {
@@ -40,7 +42,7 @@ function montarMensagem(prazo: {
     "⚖️ Lembrete de prazo processual",
     `Cliente: ${prazo.processo.cliente.nome}`,
     `Processo: ${prazo.processo.numeroProcesso ?? "sem número"}`,
-    `Tipo: ${LABEL_TIPO_PRAZO[prazo.tipo] ?? prazo.tipo}`,
+    `Tipo: ${nomeDoPrazo(prazo)}`,
     `Vencimento: ${formatarData(prazo.dataFinal)}`,
     linhaDias,
   ].join("\n");

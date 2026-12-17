@@ -7,11 +7,12 @@ import type { TipoContagem } from "@/lib/prazos";
  * dispositivo ("julgo procedente", "extingo o processo", "acordam") e se aplica
  * o prazo legal do recurso cabível, conforme a área e o juízo do processo.
  *
- * Decisões interlocutórias ficam de fora de propósito: o agravo de instrumento
- * só cabe nas hipóteses do CPC, art. 1.015 — melhor o advogado decidir.
+ * Em toda decisão (inclusive interlocutória) entra também o prazo dos embargos
+ * de declaração, que vence antes do recurso. Na interlocutória não se cria o
+ * agravo: ele só cabe nas hipóteses do CPC, art. 1.015 — o advogado decide.
  */
 
-export type DecisaoRecorrivel = "sentenca" | "acordao" | "monocratica";
+export type DecisaoRecorrivel = "sentenca" | "acordao" | "monocratica" | "interlocutoria";
 
 export type PrazoRecurso = {
   decisao: DecisaoRecorrivel;
@@ -20,6 +21,16 @@ export type PrazoRecurso = {
   contagem: TipoContagem;
   fundamento: string;
   embargos: string;
+};
+
+/** Embargos de declaração: cabem contra qualquer decisão judicial (CPC, art. 1.022). */
+export type PrazoEmbargos = { dias: number; contagem: TipoContagem; fundamento: string };
+
+export type PrazosDaDecisao = {
+  decisao: DecisaoRecorrivel;
+  embargos: PrazoEmbargos;
+  /** Recurso principal; nulo na interlocutória (agravo só nas hipóteses do CPC, art. 1.015). */
+  recurso: PrazoRecurso | null;
 };
 
 export type ContextoProcesso = {
@@ -42,6 +53,17 @@ const ACORDAO = [/\bacordam\b/, /\bacordao\b.{0,400}\bpor\s+(?:unanimidade|maior
 
 const MONOCRATICA = [/\bdecisao\s+monocratica\b/, /\bnego\s+(?:provimento|seguimento)\b/, /\bdou\s+(?:parcial\s+)?provimento\b/, /\bnao\s+conheco\s+do\s+recurso\b/];
 
+/** Decisão interlocutória: o juiz decide algo (não é mero despacho de expediente). */
+const INTERLOCUTORIA = [
+  /^\s*decisao\b/,
+  /\bdecisao\s+interlocutoria\b/,
+  /\b(?:defiro|indefiro)\s+(?:o|a|os|as)\s+(?:(?:pedido|requerimento)(?!s?\s+de\s+(?:vista|prazo|dilacao|juntada|habilitacao|carga|desarquivamento|copia))|tutela|liminar|medida|gratuidade|justica\s+gratuita|penhora|bloqueio|antecipacao|desconsideracao)/,
+  /\b(?:concedo|nego|revogo|mantenho)\s+(?:a|o)\s+(?:tutela|liminar|medida|antecipacao)/,
+  /\b(?:rejeito|acolho)\s+(?:a|o|os|as)\s+(?:impugnacao|excecao|preliminar|embargos)/,
+  /\bdeclaro\s+(?:saneado|a\s+incompetencia|a\s+nulidade)/,
+  /\b(?:recebo|nao\s+recebo)\s+(?:a|o)\s+(?:denuncia|queixa)/,
+];
+
 /** Textos que só CITAM a decisão (cumprimento, trânsito em julgado, baixa) — não a publicam. */
 const SO_CITACAO = [
   /\bcertifico\b.{0,80}\btransit(?:o|ou)\s+em\s+julgado\b/,
@@ -55,16 +77,16 @@ export function tipoDeDecisao(textoNormalizado: string): DecisaoRecorrivel | nul
   const ehAcordao = ACORDAO.some((re) => re.test(t));
   const ehSentenca = SENTENCA.some((re) => re.test(t));
   const ehMonocratica = !ehAcordao && MONOCRATICA.some((re) => re.test(t)) && /\b(relator|relatora|desembargador|desembargadora|ministro|ministra)\b/.test(t);
-  if (!ehAcordao && !ehSentenca && !ehMonocratica) return null;
-  if (SO_CITACAO.some((re) => re.test(t)) && !/\b(?:julgo|extingo|acordam|condeno|absolvo)\b/.test(t)) return null;
+  const ehInterlocutoria = INTERLOCUTORIA.some((re) => re.test(t));
+  if (!ehAcordao && !ehSentenca && !ehMonocratica && !ehInterlocutoria) return null;
+  if (SO_CITACAO.some((re) => re.test(t)) && !/\b(?:julgo|extingo|acordam|condeno|absolvo|defiro|indefiro)\b/.test(t)) return null;
   if (ehAcordao) return "acordao";
   if (ehMonocratica) return "monocratica";
-  return "sentenca";
+  if (ehSentenca) return "sentenca";
+  return "interlocutoria";
 }
 
-export function prazoDeRecurso(textoNormalizado: string, processo: ContextoProcesso): PrazoRecurso | null {
-  const decisao = tipoDeDecisao(textoNormalizado);
-  if (!decisao) return null;
+function recursoCabivel(decisao: Exclude<DecisaoRecorrivel, "interlocutoria">, processo: ContextoProcesso): PrazoRecurso {
   const juizado = processo.jurisdicao === "JUIZADO_ESPECIAL";
 
   if (processo.area === "PENAL") {
@@ -104,5 +126,30 @@ export function prazoDeRecurso(textoNormalizado: string, processo: ContextoProce
     contagem: "DIAS_UTEIS",
     fundamento: decisao === "sentenca" ? "CPC, arts. 1.003, § 5º, e 1.009" : decisao === "acordao" ? "CPC, arts. 1.003, § 5º, 1.029 e seguintes" : "CPC, arts. 1.003, § 5º, e 1.021",
     embargos: "Embargos de declaração: 5 dias (CPC, art. 1.023).",
+  };
+}
+
+/** Prazo dos embargos de declaração conforme a área e o juízo. */
+export function prazoDeEmbargos(processo: ContextoProcesso): PrazoEmbargos {
+  const juizado = processo.jurisdicao === "JUIZADO_ESPECIAL";
+  if (processo.area === "PENAL") {
+    return juizado
+      ? { dias: 5, contagem: "DIAS_CORRIDOS", fundamento: "Lei 9.099/95, art. 83, § 1º" }
+      : { dias: 2, contagem: "DIAS_CORRIDOS", fundamento: "CPP, arts. 382 e 619" };
+  }
+  if (processo.area === "TRABALHISTA") return { dias: 5, contagem: "DIAS_UTEIS", fundamento: "CLT, art. 897-A" };
+  if (processo.area === "ELEITORAL") return { dias: 3, contagem: "DIAS_CORRIDOS", fundamento: "Código Eleitoral, art. 275, § 1º" };
+  if (juizado) return { dias: 5, contagem: "DIAS_UTEIS", fundamento: "Lei 9.099/95, art. 49" };
+  return { dias: 5, contagem: "DIAS_UTEIS", fundamento: "CPC, art. 1.023" };
+}
+
+/** Embargos de declaração e recurso cabível contra a decisão publicada (ou null, se não for decisão). */
+export function prazosDaDecisao(textoNormalizado: string, processo: ContextoProcesso): PrazosDaDecisao | null {
+  const decisao = tipoDeDecisao(textoNormalizado);
+  if (!decisao) return null;
+  return {
+    decisao,
+    embargos: prazoDeEmbargos(processo),
+    recurso: decisao === "interlocutoria" ? null : recursoCabivel(decisao, processo),
   };
 }

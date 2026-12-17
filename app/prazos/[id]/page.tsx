@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { nomeDoPrazo } from "@/lib/exibicao-prazo";
 import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { SeloAConferir, BotaoConfirmarPrazo } from "@/components/prazo-a-conferir";
 import { notFound } from "next/navigation";
@@ -56,7 +57,7 @@ export default async function PrazoDetalhePage({
       <LinkVoltar href="/prazos" label="Voltar para Prazos" />
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <h1 className={classeTituloPagina}>{LABEL_TIPO_PRAZO[prazo.tipo]}</h1>
+          <h1 className={classeTituloPagina}>{nomeDoPrazo(prazo)}</h1>
           {prazo.aConferir && <SeloAConferir />}
         </div>
         <div className="flex gap-2">

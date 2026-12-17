@@ -3,7 +3,7 @@ import { carregarFeriadosLocais } from "@/lib/feriados";
 import type { PoloProcessual } from "@/app/generated/prisma/client";
 import { classificarDestinatario, fraseAoRedor, inferirPoloCliente, type NomesClientes } from "@/lib/polo";
 import { incluirOutrosClientes, nomesDosClientes } from "@/lib/clientes-processo";
-import { prazoDeRecurso, type PrazoRecurso } from "@/lib/recurso-publicacao";
+import { prazosDaDecisao, type PrazosDaDecisao } from "@/lib/recurso-publicacao";
 import {
   calcularDataFinal,
   proximoDiaUtil,
@@ -156,31 +156,63 @@ async function poloDoCliente(
   return inferido;
 }
 
-/** Prazo "a conferir" do recurso cabível contra a decisão publicada. */
-async function criarPrazoDeRecurso(
+const NOME_DECISAO = {
+  sentenca: "sentença",
+  acordao: "acórdão",
+  monocratica: "decisão monocrática",
+  interlocutoria: "decisão interlocutória",
+} as const;
+
+/**
+ * Prazos "a conferir" contra a decisão publicada: embargos de declaração
+ * (sempre, e vencem primeiro) e o recurso cabível, quando houver.
+ */
+async function criarPrazosDaDecisao(
   publicacaoId: string,
   processoId: string,
   dataPublicacao: Date,
-  recurso: PrazoRecurso,
+  prazos: PrazosDaDecisao,
   origemAndamentoId: string | null,
-  extras: FeriadosExtras
+  extras: FeriadosExtras,
+  nomeRecursoExistente?: string
 ) {
-  const { dataBase, dataFinal } = calcularVencimentoPublicacao(dataPublicacao, recurso.dias, recurso.contagem, extras);
-  const decisao = { sentenca: "sentença", acordao: "acórdão", monocratica: "decisão monocrática" }[recurso.decisao];
+  const decisao = NOME_DECISAO[prazos.decisao];
+  const nomeRecurso = prazos.recurso?.recurso ?? nomeRecursoExistente;
+  const { embargos, recurso } = prazos;
+  const emb = calcularVencimentoPublicacao(dataPublicacao, embargos.dias, embargos.contagem, extras);
   await prisma.prazo.create({
     data: {
       processoId,
       tipo: "RECURSO",
-      dataBase,
+      dataBase: emb.dataBase,
+      dias: embargos.dias,
+      contagem: embargos.contagem,
+      dataFinal: emb.dataFinal,
+      aConferir: true,
+      origemPublicacaoId: publicacaoId,
+      origemAndamentoId,
+      observacoes:
+        `Embargos de declaração — ${embargos.dias} dias (${embargos.fundamento}). Gerado automaticamente: a publicação parece ser ${decisao}. ` +
+        `Vence antes do prazo ${nomeRecurso ? `de ${nomeRecurso.toLowerCase()}` : "de recurso"}; opostos, interrompem o prazo do recurso (CPC, art. 1.026). ` +
+        `Confira se há omissão, contradição, obscuridade ou erro material.`,
+    },
+  });
+  if (!recurso) return;
+  const rec = calcularVencimentoPublicacao(dataPublicacao, recurso.dias, recurso.contagem, extras);
+  await prisma.prazo.create({
+    data: {
+      processoId,
+      tipo: "RECURSO",
+      dataBase: rec.dataBase,
       dias: recurso.dias,
       contagem: recurso.contagem,
-      dataFinal,
+      dataFinal: rec.dataFinal,
       aConferir: true,
       origemPublicacaoId: publicacaoId,
       origemAndamentoId,
       observacoes:
         `${recurso.recurso} — ${recurso.dias} dias (${recurso.fundamento}). Gerado automaticamente: a publicação parece ser ${decisao}. ` +
-        `${recurso.embargos} Confira se cabe recurso para o cliente, o prazo em dobro (Fazenda Pública, Defensoria — CPC, arts. 183 e 186) e o vencimento.`,
+        `Confira se cabe recurso para o cliente, o prazo em dobro (Fazenda Pública, Defensoria — CPC, arts. 183 e 186) e o vencimento.`,
     },
   });
 }
@@ -214,28 +246,29 @@ export async function gerarPrazoDaPublicacao(
   const identificado = identificarPrazoNoTexto(publicacao.textoPublicacao, { nomeCliente, poloCliente });
   const extras = await carregarFeriadosLocais();
 
-  // Sentença, acórdão ou decisão monocrática: prazo legal do recurso (vale
-  // para as duas partes, por isso entra mesmo se a ordem em dias for da outra).
-  const recurso = prazoDeRecurso(normalizarTexto(publicacao.textoPublicacao), {
+  // Decisão (sentença, acórdão, monocrática ou interlocutória): embargos de
+  // declaração e recurso pelo prazo legal — valem para as duas partes, por
+  // isso entram mesmo se a ordem em dias do texto for da parte contrária.
+  const decisao = prazosDaDecisao(normalizarTexto(publicacao.textoPublicacao), {
     area: publicacao.processo.area,
     jurisdicao: publicacao.processo.jurisdicao,
   });
-  if (recurso) {
-    await criarPrazoDeRecurso(publicacao.id, publicacao.processoId, publicacao.dataPublicacao, recurso, origemAndamentoId, extras);
-    const outroPrazo = identificado?.tipo === "prazo" && identificado.dias !== recurso.dias;
-    if (!outroPrazo) {
-      await prisma.publicacao.update({
-        where: { id: publicacaoId },
-        data: {
-          prazoADefinir: false,
-          observacaoPrazo:
-            identificado?.tipo === "parte_contraria"
-              ? `Além do recurso, há prazo de ${identificado.dias} dias para a parte contrária (${identificado.destinatario}).`
-              : null,
-        },
-      });
-      return "criado";
-    }
+  if (decisao) {
+    await criarPrazosDaDecisao(publicacao.id, publicacao.processoId, publicacao.dataPublicacao, decisao, origemAndamentoId, extras);
+  }
+  const mesmoDoRecurso = identificado?.tipo === "prazo" && decisao?.recurso?.dias === identificado.dias;
+  if (decisao && (identificado?.tipo !== "prazo" || mesmoDoRecurso)) {
+    await prisma.publicacao.update({
+      where: { id: publicacaoId },
+      data: {
+        prazoADefinir: false,
+        observacaoPrazo:
+          identificado?.tipo === "parte_contraria"
+            ? `Além dos embargos e do recurso, há prazo de ${identificado.dias} dias para a parte contrária (${identificado.destinatario}).`
+            : null,
+      },
+    });
+    return "criado";
   }
 
   // Ordem dirigida só à parte contrária: o escritório foi intimado para ciência.
@@ -327,4 +360,51 @@ export async function revisarPrazosGeradosDoProcesso(processoId: string): Promis
     removidos += 1;
   }
   return removidos;
+}
+
+/**
+ * Publicações cujos prazos de recurso foram gerados antes de o sistema criar
+ * também os embargos de declaração: acrescenta o prazo dos embargos, que vence
+ * primeiro. Só mexe nas publicações com prazo de recurso automático, pendente,
+ * e sem embargos. Devolve quantos prazos de embargos foram criados.
+ */
+export async function completarEmbargosPendentes(): Promise<number> {
+  const recursos = await prisma.prazo.findMany({
+    where: {
+      tipo: "RECURSO",
+      status: "PENDENTE",
+      origemPublicacaoId: { not: null },
+      observacoes: { contains: "Gerado automaticamente: a publicação parece ser" },
+    },
+    select: { origemPublicacaoId: true },
+  });
+  const ids = [...new Set(recursos.map((r) => r.origemPublicacaoId!))];
+  if (ids.length === 0) return 0;
+  const extras = await carregarFeriadosLocais();
+  let criados = 0;
+  for (const id of ids) {
+    const publicacao = await prisma.publicacao.findUnique({
+      where: { id },
+      include: {
+        processo: { select: { area: true, jurisdicao: true } },
+        prazos: { select: { observacoes: true, origemAndamentoId: true } },
+      },
+    });
+    if (!publicacao?.processoId || !publicacao.processo) continue;
+    if (publicacao.prazos.some((p) => p.observacoes?.startsWith("Embargos de declaração"))) continue;
+    const decisao = prazosDaDecisao(normalizarTexto(publicacao.textoPublicacao), publicacao.processo);
+    if (!decisao) continue;
+    // Só os embargos: o recurso já existe.
+    await criarPrazosDaDecisao(
+      publicacao.id,
+      publicacao.processoId,
+      publicacao.dataPublicacao,
+      { ...decisao, recurso: null },
+      publicacao.prazos[0]?.origemAndamentoId ?? null,
+      extras,
+      decisao.recurso?.recurso
+    );
+    criados++;
+  }
+  return criados;
 }

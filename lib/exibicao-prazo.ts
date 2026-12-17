@@ -4,6 +4,15 @@ import { LABEL_TIPO_PRAZO } from "@/lib/formatacao";
 const PREFIXOS_AUTOMATICOS = ["Gerado automaticamente", "Audiência captada"];
 
 /**
+ * Nome do recurso nos prazos gerados de decisões ("Embargos de declaração —
+ * 5 dias (…). Gerado automaticamente…" → "Embargos de declaração").
+ */
+export function nomeDoPrazo(prazo: { tipo: string; observacoes: string | null }): string {
+  const m = prazo.observacoes?.match(/^(.{3,70}?) — \d+ dias? \(.*Gerado automaticamente/);
+  return m ? m[1] : LABEL_TIPO_PRAZO[prazo.tipo] ?? prazo.tipo;
+}
+
+/**
  * Título do prazo para listas: a primeira linha das observações quando foi a
  * advogada que escreveu ("Manifestação sobre a contestação"); senão o tipo.
  */
@@ -12,6 +21,8 @@ export function tituloPrazo(prazo: { tipo: string; observacoes: string | null })
   tipoSeparado: string | null;
 } {
   const tipo = LABEL_TIPO_PRAZO[prazo.tipo] ?? prazo.tipo;
+  const nome = nomeDoPrazo(prazo);
+  if (nome !== tipo) return { titulo: nome, tipoSeparado: tipo };
   const primeiraLinha = prazo.observacoes?.split("\n")[0].trim() ?? "";
   if (!primeiraLinha || PREFIXOS_AUTOMATICOS.some((p) => primeiraLinha.startsWith(p))) {
     return { titulo: tipo, tipoSeparado: null };

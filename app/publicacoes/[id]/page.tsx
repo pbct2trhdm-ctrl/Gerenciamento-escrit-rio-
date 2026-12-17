@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { nomeDoPrazo } from "@/lib/exibicao-prazo";
 import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -101,7 +102,7 @@ export default async function PublicacaoDetalhePage({
                       <Link href={`/prazos/${prazo.id}`} className="font-medium text-accent underline">
                         {prazo.tipo === "AUDIENCIA"
                           ? `Audiência · ${formatarDataHorario(prazo.dataFinal)}`
-                          : `${LABEL_TIPO_PRAZO[prazo.tipo]} · vence em ${formatarData(prazo.dataFinal)}`}
+                          : `${nomeDoPrazo(prazo)} · vence em ${formatarData(prazo.dataFinal)}`}
                       </Link>
                       {prazo.aConferir && <SeloAConferir />}
                       {prazo.status === "PARTE_CONTRARIA" && (
@@ -121,7 +122,16 @@ export default async function PublicacaoDetalhePage({
                 </li>
               ))}
             </ul>
-          ) : publicacao.prazoADefinir || publicacao.observacaoPrazo ? (
+          ) : null}
+          {publicacao.prazos.some((p) => p.tipo === "RECURSO" && p.status === "PENDENTE" && p.observacoes?.includes("Gerado automaticamente: a publicação parece ser")) &&
+            !publicacao.prazos.some((p) => p.observacoes?.startsWith("Embargos de declaração")) && (
+              <form action={identificarPrazoNovamente.bind(null, publicacao.id)} className="mt-3">
+                <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Criando…">
+                  Acrescentar o prazo dos embargos de declaração
+                </BotaoEnvio>
+              </form>
+            )}
+          {publicacao.prazos.length > 0 ? null : publicacao.prazoADefinir || publicacao.observacaoPrazo ? (
             <div className="rounded-lg border border-atencao/40 bg-atencao-fundo p-4 text-sm">
               <p className="font-semibold text-atencao">
                 {publicacao.observacaoPrazo ?? "Prazo não identificado no texto."}

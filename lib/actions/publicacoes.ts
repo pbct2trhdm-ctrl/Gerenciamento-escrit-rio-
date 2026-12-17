@@ -11,7 +11,7 @@ import {
   importarHistoricoPublicacoes,
   reprocessarAudienciasPublicacoes,
 } from "@/lib/publicacoes";
-import { calcularVencimentoPublicacao, gerarPrazoDaPublicacao } from "@/lib/prazo-publicacao";
+import { calcularVencimentoPublicacao, gerarPrazoDaPublicacao, completarEmbargosPendentes } from "@/lib/prazo-publicacao";
 
 function textoOuNull(valor: FormDataEntryValue | null): string | null {
   const texto = (valor ?? "").toString().trim();
@@ -216,6 +216,7 @@ async function reprocessar(ids: string[]) {
   for (const id of ids) {
     if ((await gerarPrazoDaPublicacao(id, null)) === "criado") criados++;
   }
+  criados += await completarEmbargosPendentes();
   revalidatePath("/");
   revalidatePath("/publicacoes");
   revalidatePath("/prazos");

@@ -1,5 +1,6 @@
 import { verificarEImportarPublicacoes } from "@/lib/publicacoes";
 import { verificarDatajud } from "@/lib/datajud";
+import { completarEmbargosPendentes } from "@/lib/prazo-publicacao";
 
 /**
  * Endpoint interno chamado periodicamente por um agendador do sistema
@@ -28,5 +29,7 @@ export async function GET(request: Request) {
     executado: false,
     motivo: erro instanceof Error ? erro.message : "erro desconhecido",
   }));
-  return Response.json({ ...resumo, datajud });
+  // Prazos de recurso gerados antes da regra dos embargos ganham o prazo dos embargos.
+  const embargosCompletados = await completarEmbargosPendentes().catch(() => 0);
+  return Response.json({ ...resumo, datajud, embargosCompletados });
 }
