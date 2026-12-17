@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { identificarPrazosPendentesNovamente } from "@/lib/actions/publicacoes";
 import { BotaoParteContraria } from "@/components/botao-parte-contraria";
 import { clientesComProcesso } from "@/lib/clientes-processo";
 import { hojeComoData } from "@/lib/datas";
@@ -66,8 +67,12 @@ function TituloSecao({ children, acao }: { children: React.ReactNode; acao?: Rea
  * e das pendências (publicações novas, prazos a conferir, financeiro).
  * Os números do topo abrem a lista de prazos filtrada (?filtro=…).
  */
-export default async function ResumoPage({ searchParams }: { searchParams: Promise<{ filtro?: string }> }) {
-  const { filtro: filtroBruto } = await searchParams;
+export default async function ResumoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ filtro?: string; reprocessadas?: string; criados?: string }>;
+}) {
+  const { filtro: filtroBruto, reprocessadas, criados } = await searchParams;
   const filtro = (FILTROS as readonly string[]).includes(filtroBruto ?? "") ? (filtroBruto as Filtro) : null;
 
   const agora = new Date();
@@ -238,6 +243,12 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
+      {reprocessadas !== undefined && (
+        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+          {Number(reprocessadas) || 0} publicação(ões) relida(s): {Number(criados) || 0} com prazo cadastrado agora (a
+          conferir).
+        </div>
+      )}
       {filtro ? (
         <ListaFiltrada
           filtro={filtro}
@@ -523,9 +534,20 @@ function ListaFiltrada({
       </div>
       {publicacoesSemPrazo.length > 0 && (
         <section className="mb-6">
-          <TituloSecao>Publicações sem prazo identificado · {publicacoesSemPrazo.length}</TituloSecao>
+          <TituloSecao
+            acao={
+              <form action={identificarPrazosPendentesNovamente}>
+                <button type="submit" className="text-sm font-medium tracking-normal text-accent underline">
+                  Tentar identificar de novo
+                </button>
+              </form>
+            }
+          >
+            Publicações sem prazo identificado · {publicacoesSemPrazo.length}
+          </TituloSecao>
           <p className="mb-2 text-sm text-texto-secundario">
-            O sistema não conseguiu ler o prazo destas publicações. Abra cada uma e cadastre o prazo, marque que é da
+            O sistema não conseguiu ler o prazo destas publicações (sentenças e acórdãos agora geram o prazo do recurso —
+            use &quot;Tentar identificar de novo&quot; nas que chegaram antes). Abra cada uma e cadastre o prazo, marque que é da
             parte contrária ou que não abre prazo.
           </p>
           <ul className={`divide-y divide-slate-100 overflow-hidden ${classePainel}`}>

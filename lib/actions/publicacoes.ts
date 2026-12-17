@@ -11,7 +11,7 @@ import {
   importarHistoricoPublicacoes,
   reprocessarAudienciasPublicacoes,
 } from "@/lib/publicacoes";
-import { calcularVencimentoPublicacao } from "@/lib/prazo-publicacao";
+import { calcularVencimentoPublicacao, gerarPrazoDaPublicacao } from "@/lib/prazo-publicacao";
 
 function textoOuNull(valor: FormDataEntryValue | null): string | null {
   const texto = (valor ?? "").toString().trim();
@@ -204,4 +204,35 @@ export async function marcarTodasPublicacoesLidas() {
   await prisma.publicacao.updateMany({ where: { lida: false }, data: { lida: true } });
   revalidatePath("/publicacoes");
   revalidatePath("/", "layout");
+}
+
+/**
+ * Tenta de novo identificar o prazo de publicações vinculadas e ainda sem
+ * prazo — por exemplo, as que chegaram antes de o sistema reconhecer
+ * sentenças e acórdãos (prazo legal do recurso).
+ */
+async function reprocessar(ids: string[]) {
+  let criados = 0;
+  for (const id of ids) {
+    if ((await gerarPrazoDaPublicacao(id, null)) === "criado") criados++;
+  }
+  revalidatePath("/");
+  revalidatePath("/publicacoes");
+  revalidatePath("/prazos");
+  return criados;
+}
+
+export async function identificarPrazoNovamente(publicacaoId: string) {
+  await reprocessar([publicacaoId]);
+  revalidatePath(`/publicacoes/${publicacaoId}`);
+  redirect(`/publicacoes/${publicacaoId}`);
+}
+
+export async function identificarPrazosPendentesNovamente() {
+  const pendentes = await prisma.publicacao.findMany({
+    where: { prazoADefinir: true, processoId: { not: null } },
+    select: { id: true },
+  });
+  const criados = await reprocessar(pendentes.map((p) => p.id));
+  redirect(`/?filtro=hoje&reprocessadas=${pendentes.length}&criados=${criados}`);
 }

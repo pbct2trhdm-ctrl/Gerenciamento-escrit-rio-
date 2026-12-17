@@ -3,6 +3,7 @@ import { carregarFeriadosLocais } from "@/lib/feriados";
 import type { PoloProcessual } from "@/app/generated/prisma/client";
 import { classificarDestinatario, fraseAoRedor, inferirPoloCliente, type NomesClientes } from "@/lib/polo";
 import { incluirOutrosClientes, nomesDosClientes } from "@/lib/clientes-processo";
+import { prazoDeRecurso, type PrazoRecurso } from "@/lib/recurso-publicacao";
 import {
   calcularDataFinal,
   proximoDiaUtil,
@@ -155,6 +156,35 @@ async function poloDoCliente(
   return inferido;
 }
 
+/** Prazo "a conferir" do recurso cabível contra a decisão publicada. */
+async function criarPrazoDeRecurso(
+  publicacaoId: string,
+  processoId: string,
+  dataPublicacao: Date,
+  recurso: PrazoRecurso,
+  origemAndamentoId: string | null,
+  extras: FeriadosExtras
+) {
+  const { dataBase, dataFinal } = calcularVencimentoPublicacao(dataPublicacao, recurso.dias, recurso.contagem, extras);
+  const decisao = { sentenca: "sentença", acordao: "acórdão", monocratica: "decisão monocrática" }[recurso.decisao];
+  await prisma.prazo.create({
+    data: {
+      processoId,
+      tipo: "RECURSO",
+      dataBase,
+      dias: recurso.dias,
+      contagem: recurso.contagem,
+      dataFinal,
+      aConferir: true,
+      origemPublicacaoId: publicacaoId,
+      origemAndamentoId,
+      observacoes:
+        `${recurso.recurso} — ${recurso.dias} dias (${recurso.fundamento}). Gerado automaticamente: a publicação parece ser ${decisao}. ` +
+        `${recurso.embargos} Confira se cabe recurso para o cliente, o prazo em dobro (Fazenda Pública, Defensoria — CPC, arts. 183 e 186) e o vencimento.`,
+    },
+  });
+}
+
 export type ResultadoPrazoPublicacao = "criado" | "a_definir" | "parte_contraria" | "ignorado";
 
 export async function gerarPrazoDaPublicacao(
@@ -165,7 +195,7 @@ export async function gerarPrazoDaPublicacao(
   const publicacao = await prisma.publicacao.findUnique({
     where: { id: publicacaoId },
     include: {
-      processo: { select: { area: true, poloCliente: true, cliente: { select: { nome: true } }, ...incluirOutrosClientes } },
+      processo: { select: { area: true, jurisdicao: true, poloCliente: true, cliente: { select: { nome: true } }, ...incluirOutrosClientes } },
       // A audiência captada da mesma publicação não conta como "prazo já criado".
       prazos: { where: { tipo: { not: "AUDIENCIA" } }, select: { id: true } },
     },
@@ -182,6 +212,31 @@ export async function gerarPrazoDaPublicacao(
     nomeCliente
   );
   const identificado = identificarPrazoNoTexto(publicacao.textoPublicacao, { nomeCliente, poloCliente });
+  const extras = await carregarFeriadosLocais();
+
+  // Sentença, acórdão ou decisão monocrática: prazo legal do recurso (vale
+  // para as duas partes, por isso entra mesmo se a ordem em dias for da outra).
+  const recurso = prazoDeRecurso(normalizarTexto(publicacao.textoPublicacao), {
+    area: publicacao.processo.area,
+    jurisdicao: publicacao.processo.jurisdicao,
+  });
+  if (recurso) {
+    await criarPrazoDeRecurso(publicacao.id, publicacao.processoId, publicacao.dataPublicacao, recurso, origemAndamentoId, extras);
+    const outroPrazo = identificado?.tipo === "prazo" && identificado.dias !== recurso.dias;
+    if (!outroPrazo) {
+      await prisma.publicacao.update({
+        where: { id: publicacaoId },
+        data: {
+          prazoADefinir: false,
+          observacaoPrazo:
+            identificado?.tipo === "parte_contraria"
+              ? `Além do recurso, há prazo de ${identificado.dias} dias para a parte contrária (${identificado.destinatario}).`
+              : null,
+        },
+      });
+      return "criado";
+    }
+  }
 
   // Ordem dirigida só à parte contrária: o escritório foi intimado para ciência.
   if (identificado?.tipo === "parte_contraria") {
@@ -213,7 +268,7 @@ export async function gerarPrazoDaPublicacao(
     publicacao.dataPublicacao,
     identificado.dias,
     contagem,
-    await carregarFeriadosLocais()
+    extras
   );
 
   await prisma.prazo.create({

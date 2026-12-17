@@ -17,6 +17,7 @@ import {
   definirPrazoDaPublicacao,
   marcarPublicacaoSemPrazo,
   marcarPublicacaoParteContraria,
+  identificarPrazoNovamente,
 } from "@/lib/actions/publicacoes";
 import { dataPublicacaoEfetiva } from "@/lib/prazo-publicacao";
 import { SeloAConferir, BotaoConfirmarPrazo } from "@/components/prazo-a-conferir";
@@ -182,6 +183,11 @@ export default async function PublicacaoDetalhePage({
                     O prazo é da parte contrária
                   </BotaoEnvio>
                 </form>
+                <form action={identificarPrazoNovamente.bind(null, publicacao.id)}>
+                  <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Lendo…">
+                    Tentar identificar de novo
+                  </BotaoEnvio>
+                </form>
                 <form action={marcarPublicacaoSemPrazo.bind(null, publicacao.id)}>
                   <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Salvando…">
                     Esta publicação não abre prazo
@@ -190,7 +196,14 @@ export default async function PublicacaoDetalhePage({
               </div>
             </div>
           ) : (
-            <p className="text-sm text-texto-secundario">Nenhum prazo vinculado a esta publicação.</p>
+            <div className="flex flex-wrap items-center gap-3 text-sm text-texto-secundario">
+              <span>Nenhum prazo vinculado a esta publicação.</span>
+              <form action={identificarPrazoNovamente.bind(null, publicacao.id)}>
+                <BotaoEnvio className={classeBotaoSecundario} textoAguardando="Lendo…">
+                  Tentar identificar o prazo
+                </BotaoEnvio>
+              </form>
+            </div>
           )}
         </div>
       )}
