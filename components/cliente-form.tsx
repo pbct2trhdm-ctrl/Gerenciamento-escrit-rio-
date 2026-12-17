@@ -1,5 +1,6 @@
 import type { Cliente } from "@/app/generated/prisma/client";
 import { classeInput, classeLabel, classeBotaoPrimario } from "@/lib/estilos";
+import { CamposDocumento } from "@/components/campos-documento";
 
 export function ClienteForm({
   cliente,
@@ -23,32 +24,10 @@ export function ClienteForm({
         />
       </div>
 
-      <div>
-        <label className={classeLabel} htmlFor="tipo">
-          Tipo
-        </label>
-        <select
-          id="tipo"
-          name="tipo"
-          defaultValue={cliente?.tipo ?? "PF"}
-          className={classeInput}
-        >
-          <option value="PF">Pessoa Física</option>
-          <option value="PJ">Pessoa Jurídica</option>
-        </select>
-      </div>
-
-      <div>
-        <label className={classeLabel} htmlFor="cpfCnpj">
-          CPF/CNPJ
-        </label>
-        <input
-          id="cpfCnpj"
-          name="cpfCnpj"
-          defaultValue={cliente?.cpfCnpj ?? ""}
-          className={classeInput}
-        />
-      </div>
+      <CamposDocumento
+        tipoInicial={cliente?.tipo === "PJ" ? "PJ" : "PF"}
+        documentoInicial={cliente?.cpfCnpj ?? ""}
+      />
 
       <div className="grid grid-cols-2 gap-4">
         <div>

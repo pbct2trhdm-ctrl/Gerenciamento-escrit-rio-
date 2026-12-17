@@ -4,6 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { tentarGarantirPasta } from "@/lib/pastas";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { documentoValido, mascaraCpfCnpj, type TipoPessoa } from "@/lib/documento";
+
+/** CPF/CNPJ formatado quando válido; inválido fica como digitado (o formulário já avisa). */
+function documentoDe(valor: FormDataEntryValue | null, tipo: TipoPessoa): string | null {
+  const texto = (valor ?? "").toString().trim();
+  if (!texto) return null;
+  return documentoValido(texto, tipo) ? mascaraCpfCnpj(texto, tipo) : texto;
+}
 
 function textoOuNull(valor: FormDataEntryValue | null): string | null {
   const texto = (valor ?? "").toString().trim();
@@ -22,7 +30,7 @@ export async function criarCliente(formData: FormData) {
     data: {
       nome,
       tipo,
-      cpfCnpj: textoOuNull(formData.get("cpfCnpj")),
+      cpfCnpj: documentoDe(formData.get("cpfCnpj"), tipo),
       telefone: textoOuNull(formData.get("telefone")),
       email: textoOuNull(formData.get("email")),
       observacoes: textoOuNull(formData.get("observacoes")),
@@ -47,7 +55,7 @@ export async function atualizarCliente(id: string, formData: FormData) {
     data: {
       nome,
       tipo,
-      cpfCnpj: textoOuNull(formData.get("cpfCnpj")),
+      cpfCnpj: documentoDe(formData.get("cpfCnpj"), tipo),
       telefone: textoOuNull(formData.get("telefone")),
       email: textoOuNull(formData.get("email")),
       observacoes: textoOuNull(formData.get("observacoes")),

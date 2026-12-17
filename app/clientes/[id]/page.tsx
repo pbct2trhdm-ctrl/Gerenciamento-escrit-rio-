@@ -14,6 +14,7 @@ import {
   LABEL_TIPO_PROCESSO_ADMINISTRATIVO,
 } from "@/lib/formatacao";
 import { LABEL_TRIBUNAL } from "@/lib/tribunais";
+import { documentoValido } from "@/lib/documento";
 import { excluirCliente } from "@/lib/actions/clientes";
 import { tierStatus } from "@/lib/urgencia";
 import { Badge } from "@/components/badge";
@@ -95,6 +96,9 @@ export default async function ClienteDetalhePage({
         <div>
           <p className="text-texto-secundario">CPF/CNPJ</p>
           <p className="tabular-nums">{cliente.cpfCnpj || "—"}</p>
+          {cliente.cpfCnpj && !documentoValido(cliente.cpfCnpj, cliente.tipo) && (
+            <p className="text-xs text-red-700">{cliente.tipo === "PJ" ? "CNPJ" : "CPF"} com dígito inválido — confira.</p>
+          )}
         </div>
         <div>
           <p className="text-texto-secundario">Telefone</p>
