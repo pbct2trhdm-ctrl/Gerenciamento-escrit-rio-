@@ -239,7 +239,11 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
       )}
 
       {filtro ? (
-        <ListaFiltrada filtro={filtro} prazos={prazos} />
+        <ListaFiltrada
+          filtro={filtro}
+          prazos={prazos}
+          publicacoesSemPrazo={filtro === "hoje" ? publicacoesPrazoADefinir : []}
+        />
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
           {/* Coluna principal: hoje e próximos dias */}
@@ -480,7 +484,22 @@ type ItemPrazo = {
 };
 
 /** Lista de prazos aberta pelos números do topo (?filtro=…), agrupada por urgência. */
-function ListaFiltrada({ filtro, prazos }: { filtro: Filtro; prazos: ItemPrazo[] }) {
+type PublicacaoSemPrazo = {
+  id: string;
+  dataPublicacao: Date;
+  textoPublicacao: string;
+  processo: { numeroProcesso: string | null; cliente: { nome: string } } | null;
+};
+
+function ListaFiltrada({
+  filtro,
+  prazos,
+  publicacoesSemPrazo,
+}: {
+  filtro: Filtro;
+  prazos: ItemPrazo[];
+  publicacoesSemPrazo: PublicacaoSemPrazo[];
+}) {
   const visiveis = prazos.filter((p) => {
     if (filtro === "hoje") return p.dias <= 0;
     if (filtro === "semana") return p.dias >= 1 && p.dias <= 7;
@@ -502,8 +521,36 @@ function ListaFiltrada({ filtro, prazos }: { filtro: Filtro; prazos: ItemPrazo[]
           Voltar ao resumo
         </Link>
       </div>
+      {publicacoesSemPrazo.length > 0 && (
+        <section className="mb-6">
+          <TituloSecao>Publicações sem prazo identificado · {publicacoesSemPrazo.length}</TituloSecao>
+          <p className="mb-2 text-sm text-texto-secundario">
+            O sistema não conseguiu ler o prazo destas publicações. Abra cada uma e cadastre o prazo, marque que é da
+            parte contrária ou que não abre prazo.
+          </p>
+          <ul className={`divide-y divide-slate-100 overflow-hidden ${classePainel}`}>
+            {publicacoesSemPrazo.map((publicacao) => (
+              <li key={publicacao.id}>
+                <Link href={`/publicacoes/${publicacao.id}`} className="block px-3 py-2.5 text-sm hover:bg-fundo">
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-atencao" aria-hidden="true" />
+                    <span className="font-semibold tabular-nums">{formatarData(publicacao.dataPublicacao)}</span>
+                    <span className="truncate text-texto-secundario">
+                      {publicacao.processo?.cliente.nome ?? "Sem processo vinculado"}
+                      {publicacao.processo?.numeroProcesso ? ` · ${publicacao.processo.numeroProcesso}` : ""}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 line-clamp-2 text-xs text-texto-secundario">{publicacao.textoPublicacao}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {grupos.length === 0 ? (
-        <EmptyState mensagem="Nenhum prazo neste filtro." acaoHref="/" acaoLabel="Voltar ao resumo" />
+        publicacoesSemPrazo.length > 0 ? null : (
+          <EmptyState mensagem="Nenhum prazo neste filtro." acaoHref="/" acaoLabel="Voltar ao resumo" />
+        )
       ) : (
         <div className="space-y-6">
           {grupos.map((grupo) => (
