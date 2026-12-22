@@ -12,7 +12,12 @@ pedir ao assistente, por exemplo:
 ## O que o assistente pode fazer
 
 **Consultar** (sempre): resumo do dia, prazos pendentes, agenda (audiências, reuniões e diligências),
-publicações do DJEN (lista e texto completo), busca e detalhes de processos, busca de clientes.
+publicações do DJEN (lista e texto completo), busca e detalhes de processos, busca de clientes,
+**o que pede atenção** (processos parados, decisões sem prazo, publicações esquecidas, cadastros incompletos)
+e **resumo financeiro** (parcelas atrasadas e a vencer, alvarás aguardando repasse, sucumbência a receber).
+
+O Duet verifica os aplicativos ligados a cada poucas horas e manda mensagem primeiro. Peça a ele, por exemplo:
+"Todo dia de manhã, veja o que pede atenção no escritório e me avise só se houver algo crítico."
 
 **Agir** (só se você marcar "Permitir ações" no conector):
 
@@ -20,9 +25,12 @@ publicações do DJEN (lista e texto completo), busca e detalhes de processos, b
 - dar baixa em prazo (cumprido) e conferir prazo gerado automaticamente;
 - criar prazo com a data de vencimento já calculada (entra **"a conferir"**, para você revisar a contagem);
 - registrar andamento (aparece com a etiqueta "Assistente de IA" no processo);
-- agendar reunião ou diligência.
+- agendar reunião ou diligência;
+- escrever **rascunho de atualização ao cliente** (WhatsApp e e-mail). O rascunho aparece na aba
+  "Atualizações ao cliente" do processo com o aviso "Rascunho escrito pelo assistente de IA"; **nada é enviado**
+  até você revisar e clicar em enviar.
 
-Ele **não** exclui nada, não mexe em financeiro, não envia mensagem a cliente e não cadastra audiência.
+Ele **não** exclui nada, não altera o financeiro (só consulta), não envia mensagem a cliente e não cadastra audiência.
 Tudo o que cada assistente consulta ou faz fica registrado em **Configurações → Assistentes de IA**.
 
 ## Antes de ligar: sigilo profissional

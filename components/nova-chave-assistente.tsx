@@ -101,7 +101,7 @@ export function NovaChaveAssistente({ enderecoPublico }: { enderecoPublico: stri
           Permitir ações
           <span className="block text-xs text-texto-secundario">
             Marcar publicação como lida, dar baixa ou conferir prazo, criar prazo (entra &quot;a conferir&quot;), registrar
-            andamento e agendar reunião. Desmarcado, o assistente só consulta.
+            andamento, agendar reunião e escrever rascunho de mensagem ao cliente (nunca envia). Desmarcado, o assistente só consulta.
           </span>
         </span>
       </label>

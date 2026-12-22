@@ -570,7 +570,7 @@ export async function sincronizarTodasAsPastas(criarFaltantes = true): Promise<R
       : a.processoAdministrativoId
         ? { tipo: "administrativo", id: a.processoAdministrativoId }
         : null;
-    if (alvo) await copiar(alvo, "Atualizações ao cliente", a.arquivoCaminho, a.arquivoNome);
+    if (alvo && a.arquivoCaminho) await copiar(alvo, "Atualizações ao cliente", a.arquivoCaminho, a.arquivoNome ?? "atualizacao.pdf");
   }
 
   const alvaras = await prisma.alvara.findMany({

@@ -205,6 +205,10 @@ export async function regenerarAtualizacaoCliente(formData: FormData) {
   const id = (formData.get("id") ?? "").toString();
   const atualizacao = await prisma.atualizacaoCliente.findUniqueOrThrow({ where: { id } });
   const orientacoes = textoOuNull(formData.get("orientacoes"));
+  // Rascunho do assistente de IA: não há PDF para a IA reler.
+  if (!atualizacao.arquivoCaminho) {
+    throw new Error("Este rascunho não tem PDF: edite o texto direto na tela.");
+  }
 
   const gerado = await gerarParaProcesso(
     atualizacao,
@@ -241,7 +245,9 @@ async function registrarAndamento(atualizacaoId: string): Promise<void> {
       tipo: atualizacao.tipoAndamento ?? "OUTRO",
       descricao:
         atualizacao.resumoInterno ||
-        `Atualização ao cliente a partir do PDF ${atualizacao.arquivoNome}.`,
+        (atualizacao.arquivoNome
+          ? `Atualização ao cliente a partir do PDF ${atualizacao.arquivoNome}.`
+          : "Atualização enviada ao cliente."),
       arquivoNome: atualizacao.arquivoNome,
       arquivoCaminho: atualizacao.arquivoCaminho,
       arquivoTipo: atualizacao.arquivoTipo,
@@ -372,10 +378,10 @@ export async function excluirAtualizacaoCliente(formData: FormData) {
 
   // O andamento registrado (se houver) continua no histórico do processo e
   // usa o mesmo PDF — nesse caso o arquivo fica.
-  const andamentoUsaArquivo = await prisma.andamento.count({
-    where: { arquivoCaminho: atualizacao.arquivoCaminho },
-  });
-  if (andamentoUsaArquivo === 0) {
+  const andamentoUsaArquivo = atualizacao.arquivoCaminho
+    ? await prisma.andamento.count({ where: { arquivoCaminho: atualizacao.arquivoCaminho } })
+    : 1;
+  if (atualizacao.arquivoCaminho && andamentoUsaArquivo === 0) {
     await removerAnexo(atualizacao.arquivoCaminho);
   }
 

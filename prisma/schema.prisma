@@ -800,9 +800,12 @@ model AtualizacaoCliente {
   processo                 Processo?               @relation(fields: [processoId], references: [id], onDelete: Cascade)
   processoAdministrativoId String?
   processoAdministrativo   ProcessoAdministrativo? @relation(fields: [processoAdministrativoId], references: [id], onDelete: Cascade)
-  arquivoNome              String
-  arquivoCaminho           String
-  arquivoTipo              String
+  /// PDF analisado. Vazio no rascunho escrito por um assistente de IA pelo conector MCP.
+  arquivoNome              String?
+  arquivoCaminho           String?
+  arquivoTipo              String?
+  /// "ASSISTENTE" quando o rascunho veio do Claude Duet/MUSE (lib/mcp/ferramentas.ts).
+  origem                   String?
   /// Instruções opcionais da advogada para a IA (ex.: "foque na sentença").
   orientacoes              String?
   /// Resumo técnico para a advogada conferir o que a IA identificou — não vai

@@ -62,7 +62,8 @@ export function SecaoAtualizacoesCliente({
                   {atualizacao.resumoInterno ||
                     atualizacao.mensagemWhatsapp ||
                     atualizacao.erroGeracao ||
-                    atualizacao.arquivoNome}
+                    atualizacao.arquivoNome ||
+                    "Rascunho do assistente de IA"}
                 </p>
               </Link>
             </li>

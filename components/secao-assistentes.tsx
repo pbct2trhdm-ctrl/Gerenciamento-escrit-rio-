@@ -21,6 +21,9 @@ const NOMES_FERRAMENTAS: Record<string, string> = {
   criar_prazo: "Criou prazo",
   registrar_andamento: "Registrou andamento",
   agendar_compromisso: "Agendou compromisso",
+  pede_atencao: "Consultou o que pede atenção",
+  resumo_financeiro: "Consultou o financeiro",
+  rascunho_atualizacao_cliente: "Escreveu rascunho ao cliente",
 };
 
 /** Data e hora reais (o registro é gravado em UTC de verdade), no horário de Belém. */

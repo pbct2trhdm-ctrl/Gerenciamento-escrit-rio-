@@ -128,6 +128,17 @@ export async function PaginaRevisaoAtualizacao({
         </div>
       )}
 
+      {!atualizacao.arquivoCaminho ? (
+        <div className={`${classeCard} mb-8 text-sm`}>
+          <p>
+            <span className="font-medium">Rascunho escrito pelo assistente de IA</span>
+            <span className="text-texto-secundario">
+              {" "}
+              (Claude Duet ou MUSE, pelo conector). Confira o texto abaixo antes de enviar — nada foi mandado ao cliente.
+            </span>
+          </p>
+        </div>
+      ) : (
       <div className={`${classeCard} mb-8 text-sm space-y-3`}>
         <p>
           <span className="text-texto-secundario">PDF analisado: </span>
@@ -171,6 +182,7 @@ export async function PaginaRevisaoAtualizacao({
           </form>
         </details>
       </div>
+      )}
 
       <AtualizacaoRevisaoForm
         key={atualizacao.atualizadoEm.toISOString()}

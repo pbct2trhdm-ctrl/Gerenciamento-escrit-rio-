@@ -13,7 +13,7 @@ export async function GET(
     select: { arquivoCaminho: true, arquivoNome: true, arquivoTipo: true },
   });
 
-  if (!atualizacao) {
+  if (!atualizacao?.arquivoCaminho) {
     return new Response("PDF não encontrado", { status: 404 });
   }
 
@@ -26,8 +26,8 @@ export async function GET(
 
   return new Response(new Uint8Array(bytes), {
     headers: {
-      "Content-Type": atualizacao.arquivoTipo,
-      "Content-Disposition": `inline; filename="${encodeURIComponent(atualizacao.arquivoNome)}"`,
+      "Content-Type": atualizacao.arquivoTipo ?? "application/pdf",
+      "Content-Disposition": `inline; filename="${encodeURIComponent(atualizacao.arquivoNome ?? "atualizacao.pdf")}"`,
     },
   });
 }

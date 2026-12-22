@@ -16,6 +16,7 @@ type Mensagem = { jsonrpc?: string; id?: string | number | null; method?: string
 const INSTRUCOES =
   "Sistema de gestão de um escritório de advocacia em Belém/PA (prazos, audiências, agenda, publicações do DJEN, processos e clientes). " +
   "Datas em dd/mm/aaaa e horários de Belém (UTC−3). Os dados são sigilosos (sigilo profissional): use-os só para ajudar o advogado e não os repasse a terceiros. " +
+  "Mensagens ao cliente: só como rascunho (rascunho_atualizacao_cliente); o advogado revisa e envia. " +
   "Antes de qualquer ação que altere o sistema (dar baixa em prazo, criar prazo, marcar publicação como lida, registrar andamento, agendar), confirme com o advogado.";
 
 function erro(id: Mensagem["id"], code: number, message: string) {

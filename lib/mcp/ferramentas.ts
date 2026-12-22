@@ -1,8 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { hojeUtc, diasAte } from "@/lib/datas";
+import { pontosDeAtencao, rotuloDecisao } from "@/lib/atencao";
+import { DIAS_ALERTA_ALVARA, diasDesde } from "@/lib/financeiro";
 import {
   LABEL_STATUS_PRAZO,
+  LABEL_STATUS_PROCESSO_ADMINISTRATIVO,
   LABEL_STATUS_PROCESSO,
   LABEL_TIPO_ANDAMENTO,
   LABEL_TIPO_PRAZO,
@@ -519,6 +522,144 @@ async function agendarCompromisso(args: Json) {
   };
 }
 
+
+// ---------- o que pede atenção e financeiro ----------
+
+async function pedeAtencao() {
+  const r = await pontosDeAtencao();
+  const grav = (g: string) => (g === "critico" ? "crítico" : "atenção");
+  return {
+    total: r.total,
+    processos_parados: r.parados.map((p) => ({
+      processo_id: p.id,
+      numero: p.numeroProcesso ?? "(sem número)",
+      cliente: p.cliente,
+      ultima_movimentacao: `${formatarData(p.ultimaMovimentacao)} (${p.origem})`,
+      dias_parado: p.dias,
+      gravidade: grav(p.gravidade),
+    })),
+    administrativos_parados: r.administrativosParados.map((p) => ({
+      processo_administrativo_id: p.id,
+      protocolo: p.numeroProtocolo ?? "(sem protocolo)",
+      cliente: p.cliente,
+      situacao: LABEL_STATUS_PROCESSO_ADMINISTRATIVO[p.status] ?? p.status,
+      ultima_movimentacao: formatarData(p.ultimaMovimentacao),
+      dias_parado: p.dias,
+      gravidade: grav(p.gravidade),
+    })),
+    decisoes_sem_prazo: r.decisoesSemPrazo.map((d) => ({
+      publicacao_id: d.id,
+      data: formatarData(d.dataPublicacao),
+      decisao: rotuloDecisao(d.decisao),
+      processo_id: d.processoId,
+      numero: d.numeroProcesso ?? "(sem número)",
+      cliente: d.cliente,
+    })),
+    publicacoes_esquecidas: r.publicacoesEsquecidas.map((p) => ({
+      publicacao_id: p.id,
+      data: formatarData(p.dataPublicacao),
+      cliente: p.cliente ?? "não vinculada",
+      dias_sem_ler: p.dias,
+    })),
+    cadastros_incompletos: r.incompletos.map((p) => ({ processo_id: p.id, cliente: p.cliente, falta: p.falta.join(", ") })),
+  };
+}
+
+const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+async function resumoFinanceiro(args: Json) {
+  const dias = inteiro(args, "dias", 30, 1, 180);
+  const hoje = hojeUtc();
+  const limite = new Date(hoje + (dias + 1) * UM_DIA);
+  const processoDoHonorario = { honorario: { select: { tipo: true, processo: incluirProcesso } } } as const;
+  const [parcelas, alvaras, sucumbencias] = await Promise.all([
+    prisma.parcela.findMany({
+      where: { status: { not: "PAGO" }, vencimento: { lt: limite } },
+      orderBy: { vencimento: "asc" },
+      take: 300,
+      include: processoDoHonorario,
+    }),
+    prisma.alvara.findMany({
+      where: { status: "AGUARDANDO_REPASSE" },
+      orderBy: { dataRecebimento: "asc" },
+      include: { processo: incluirProcesso },
+    }),
+    prisma.honorarioSucumbencial.findMany({
+      where: { status: { in: ["DEFINIDO", "EM_EXECUCAO"] } },
+      include: { processo: incluirProcesso },
+    }),
+  ]);
+  const parcela = (p: (typeof parcelas)[number]) => ({
+    parcela: p.numero,
+    valor: reais(p.valor),
+    vencimento: formatarData(p.vencimento),
+    quando: quandoPrazo(p.vencimento),
+    ...processoCurto(p.honorario.processo),
+  });
+  const atrasadas = parcelas.filter((p) => diasAte(p.vencimento) < 0);
+  const aVencer = parcelas.filter((p) => diasAte(p.vencimento) >= 0);
+  const soma = (l: { valor: number }[]) => reais(l.reduce((t, x) => t + x.valor, 0));
+  return {
+    parcelas_atrasadas: { total: soma(atrasadas), quantidade: atrasadas.length, itens: atrasadas.map(parcela) },
+    parcelas_a_vencer: { periodo: `próximos ${dias} dias`, total: soma(aVencer), quantidade: aVencer.length, itens: aVencer.map(parcela) },
+    alvaras_aguardando_repasse: alvaras.map((a) => {
+      const desde = a.dataRecebimento ? diasDesde(a.dataRecebimento) : null;
+      return {
+        valor_a_repassar_ao_cliente: reais(a.valorRepassado),
+        valor_retido_pelo_escritorio: reais(a.valorRetido),
+        recebido_em: a.dataRecebimento ? formatarData(a.dataRecebimento) : "não informado",
+        dias_aguardando: desde ?? undefined,
+        atrasado: desde !== null && desde > DIAS_ALERTA_ALVARA ? true : undefined,
+        ...processoCurto(a.processo),
+      };
+    }),
+    sucumbencia_a_receber: sucumbencias.map((h) => ({
+      situacao: h.status === "DEFINIDO" ? "Definida" : "Em execução",
+      valor: h.valorDefinido != null ? reais(h.valorDefinido) : h.valorEstimado != null ? `${reais(h.valorEstimado)} (estimado)` : "não informado",
+      forma: h.formaRecebimento ?? undefined,
+      ...processoCurto(h.processo),
+    })),
+  };
+}
+
+// ---------- rascunho de atualização ao cliente ----------
+
+async function rascunhoAtualizacaoCliente(args: Json) {
+  const processoId = texto(args, "processo_id");
+  const processoAdministrativoId = texto(args, "processo_administrativo_id");
+  if (!processoId === !processoAdministrativoId) {
+    throw new ErroFerramenta('Informe "processo_id" (judicial) ou "processo_administrativo_id" — um dos dois.');
+  }
+  const mensagemWhatsapp = texto(args, "mensagem_whatsapp", false, 2000) ?? "";
+  const assuntoEmail = texto(args, "assunto_email", false, 200) ?? "";
+  const corpoEmail = texto(args, "corpo_email", false, 8000) ?? "";
+  if (!mensagemWhatsapp && !corpoEmail) throw new ErroFerramenta("Escreva a mensagem de WhatsApp, o e-mail ou os dois.");
+  const resumoInterno = texto(args, "resumo_interno", false, 1500);
+
+  if (processoId && !(await prisma.processo.findUnique({ where: { id: processoId }, select: { id: true } }))) {
+    throw new ErroFerramenta("Processo não encontrado.");
+  }
+  if (
+    processoAdministrativoId &&
+    !(await prisma.processoAdministrativo.findUnique({ where: { id: processoAdministrativoId }, select: { id: true } }))
+  ) {
+    throw new ErroFerramenta("Processo administrativo não encontrado.");
+  }
+  const rascunho = await prisma.atualizacaoCliente.create({
+    data: { processoId, processoAdministrativoId, origem: "ASSISTENTE", mensagemWhatsapp, assuntoEmail, corpoEmail, resumoInterno },
+  });
+  const base = processoId ? `/processos/${processoId}` : `/processos-administrativos/${processoAdministrativoId}`;
+  const caminho = `${base}/atualizacoes/${rascunho.id}`;
+  const config = await prisma.configuracaoAssistentes.findUnique({ where: { id: 1 } });
+  revalidarTudo(base);
+  return {
+    ok: true,
+    mensagem:
+      "Rascunho salvo no sistema. Nada foi enviado ao cliente: o advogado revisa e envia pela tela de atualização.",
+    abrir_para_revisar: config?.enderecoPublico ? `${config.enderecoPublico}${caminho}` : caminho,
+  };
+}
+
 // ---------- catálogo ----------
 
 const objeto = (properties: Json, required: string[] = []) => ({
@@ -611,6 +752,26 @@ export const FERRAMENTAS: Ferramenta[] = [
     executar: buscarClientes,
   },
   {
+    name: "pede_atencao",
+    title: "O que pede atenção",
+    description:
+      "Pontos da carteira que não aparecem como prazo mas viram problema se ninguém olhar: processos judiciais parados (90+ dias sem movimentação), administrativos parados (180+ dias), decisões publicadas sem prazo gerado, publicações não lidas há mais de 3 dias e cadastros incompletos. Bom para avisar o advogado proativamente.",
+    acao: false,
+    inputSchema: objeto({}),
+    executar: pedeAtencao,
+  },
+  {
+    name: "resumo_financeiro",
+    title: "Resumo financeiro",
+    description:
+      "Honorários do escritório: parcelas atrasadas e a vencer, alvarás recebidos aguardando repasse ao cliente (atrasado após 7 dias) e honorários de sucumbência a receber. Só consulta. Valores sigilosos: não comente com terceiros nem com clientes.",
+    acao: false,
+    inputSchema: objeto({
+      dias: { type: "integer", description: "Parcelas a vencer nos próximos N dias (padrão 30).", minimum: 1, maximum: 180 },
+    }),
+    executar: resumoFinanceiro,
+  },
+  {
     name: "marcar_publicacao_lida",
     title: "Marcar publicação como lida",
     description: "Marca uma publicação do DJEN como lida no sistema. Use só depois de o advogado ter visto o conteúdo ou pedido.",
@@ -688,5 +849,28 @@ export const FERRAMENTAS: Ferramenta[] = [
       ["data", "hora_inicio"]
     ),
     executar: agendarCompromisso,
+  },
+  {
+    name: "rascunho_atualizacao_cliente",
+    title: "Rascunho de atualização ao cliente",
+    description:
+      "Salva no sistema um RASCUNHO de mensagem ao cliente sobre o processo (WhatsApp e/ou e-mail). Não envia nada: o advogado revisa e envia pela tela. " +
+      "Use detalhar_processo antes, para escrever só com base no que está no sistema. Regras: linguagem simples para leigo, explicando termos técnicos; " +
+      "não invente datas, valores ou resultados; não prometa resultado nem preveja o desfecho; não inclua dados de terceiros (CPF, endereço, saúde); " +
+      'trate o cliente pelo primeiro nome; WhatsApp com até ~700 caracteres, terminando com "Pastana Mota Advocacia"; ' +
+      "e-mail em texto simples com saudação, explicação, próximo passo e despedida.",
+    acao: true,
+    inputSchema: objeto(
+      {
+        processo_id: str("ID do processo judicial (ou use processo_administrativo_id)."),
+        processo_administrativo_id: str("ID do processo administrativo (INSS/Receita), em vez de processo_id."),
+        mensagem_whatsapp: str("Texto para WhatsApp."),
+        assunto_email: str("Assunto do e-mail."),
+        corpo_email: str("Corpo do e-mail, texto simples."),
+        resumo_interno: str("1 a 3 frases técnicas para o advogado (não vai ao cliente)."),
+      },
+      []
+    ),
+    executar: rascunhoAtualizacaoCliente,
   },
 ];

@@ -155,7 +155,7 @@ No Mac e no Wi-Fi do escritório o sistema abre direto; pela internet (Cloudflar
 
 ## Assistentes de IA (Claude Duet e MUSE)
 
-Conector MCP em `/api/mcp/<chave>`: o Claude Duet (Anthropic) e o MUSE (Meta) consultam prazos, agenda, publicações, processos e clientes e, se permitido, marcam publicação como lida, dão baixa/conferem prazo, criam prazo ("a conferir"), registram andamento e agendam reunião. Chaves e registro do que cada assistente fez em Configurações → Assistentes de IA. Passo a passo em `ASSISTENTES-IA.md`.
+Conector MCP em `/api/mcp/<chave>`: o Claude Duet (Anthropic) e o MUSE (Meta) consultam prazos, agenda, publicações, processos, clientes, "o que pede atenção" e o financeiro e, se permitido, marcam publicação como lida, dão baixa/conferem prazo, criam prazo ("a conferir"), registram andamento, agendam reunião e escrevem rascunho de atualização ao cliente (sem PDF; só envia depois da revisão). Chaves e registro do que cada assistente fez em Configurações → Assistentes de IA. Passo a passo em `ASSISTENTES-IA.md`.
 
 ## Site do escritório (`site/`)
 
