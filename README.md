@@ -153,6 +153,10 @@ Em Configurações → PJe (MNI): CPF, senha do PJe (cifrada com chave que fica 
 
 No Mac e no Wi-Fi do escritório o sistema abre direto; pela internet (Cloudflare Tunnel) pede a senha definida em Configurações. A senha (hash scrypt) e o segredo das sessões ficam em `storage/acesso.json`. Passo a passo em `ACESSO-REMOTO.md`.
 
+## Assistentes de IA (Claude Duet e MUSE)
+
+Conector MCP em `/api/mcp/<chave>`: o Claude Duet (Anthropic) e o MUSE (Meta) consultam prazos, agenda, publicações, processos e clientes e, se permitido, marcam publicação como lida, dão baixa/conferem prazo, criam prazo ("a conferir"), registram andamento e agendam reunião. Chaves e registro do que cada assistente fez em Configurações → Assistentes de IA. Passo a passo em `ASSISTENTES-IA.md`.
+
 ## Site do escritório (`site/`)
 
 Página pública do escritório (HTML/CSS/JS puros, sem build), adaptada da landing do Rito: áreas Previdenciário, Direito Bancário e Tributário, apresentação, "como funciona", dúvidas, contato e política de privacidade (LGPD). Conteúdo informativo, sem promessa de resultado nem preço (Provimento 205/2021). Dados de contato em `site/config.js`; o formulário monta a mensagem e abre o WhatsApp do escritório (nada é guardado em servidor). Publicação: Cloudflare Pages ligado ao repositório, pasta `site` — ver `site/README.md`.

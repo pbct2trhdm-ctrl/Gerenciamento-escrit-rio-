@@ -491,6 +491,11 @@ export default async function ProcessoDetalhePage({
                           DataJud
                         </span>
                       )}
+                      {andamento.origem === "ASSISTENTE" && (
+                        <span className="inline-flex items-center rounded-full border border-accent/30 bg-reuniao-fundo px-2 py-0.5 text-xs font-medium text-accent">
+                          Assistente de IA
+                        </span>
+                      )}
                       {andamentosComPrazoGerado.has(andamento.id) && (
                         <span className={classeBadgeNeutro}>Prazo gerado</span>
                       )}

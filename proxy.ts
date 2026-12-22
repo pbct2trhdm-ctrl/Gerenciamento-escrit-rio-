@@ -31,7 +31,8 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Tudo, menos arquivos estáticos e as duas rotinas internas (que têm senha própria no cabeçalho).
-    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.png|apple-icon\\.png|logo.*\\.png|api/notificacoes/verificar|api/publicacoes-djen/verificar).*)",
+    // Tudo, menos arquivos estáticos, as duas rotinas internas (que têm senha própria no cabeçalho)
+    // e o conector dos assistentes de IA (a chave no endereço é a senha dele).
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.png|apple-icon\\.png|logo.*\\.png|api/notificacoes/verificar|api/publicacoes-djen/verificar|api/mcp/).*)",
   ],
 };

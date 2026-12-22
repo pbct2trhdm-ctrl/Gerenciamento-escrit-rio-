@@ -69,6 +69,9 @@ Ainda no **Zero Trust** → **Access** → **Applications** → **Add an applica
 Assim, antes da senha do sistema, o Cloudflare manda um código para o seu e-mail. Quem não tem acesso
 ao seu e-mail nem vê a tela de login.
 
+Se for ligar o Claude Duet ou o MUSE (`ASSISTENTES-IA.md`), libere o caminho `api/mcp` com uma política
+**Bypass** — senão o assistente também esbarra no código por e-mail.
+
 ---
 
 ## Se algo der errado

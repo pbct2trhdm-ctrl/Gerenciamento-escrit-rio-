@@ -23,11 +23,12 @@ import { SeletorPastaOneDrive } from "@/components/seletor-pasta-onedrive";
 import Link from "next/link";
 import { SecaoAcesso } from "@/components/secao-acesso";
 import { SecaoMni } from "@/components/secao-mni";
+import { SecaoAssistentes } from "@/components/secao-assistentes";
 
 export default async function ConfiguracoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pastas?: string; motivo?: string; clientes?: string; processos?: string; copiados?: string; falhas?: string; datajud?: string; consultados?: string; importados?: string; acesso?: string; mni?: string }>;
+  searchParams: Promise<{ pastas?: string; motivo?: string; clientes?: string; processos?: string; copiados?: string; falhas?: string; datajud?: string; consultados?: string; importados?: string; acesso?: string; mni?: string; assistentes?: string }>;
 }) {
   const retornoPastas = await searchParams;
   const pastasOneDrive = pastasDoOneDrive();
@@ -136,6 +137,8 @@ export default async function ConfiguracoesPage({
       <SecaoMni retorno={retornoPastas.mni} />
 
       <SecaoAcesso retorno={retornoPastas.acesso} />
+
+      <SecaoAssistentes retorno={retornoPastas.assistentes} />
 
       <h2 className={`${classeTituloSecao} mb-3`}>Atualizações ao cliente</h2>
       <p className="text-sm text-texto-secundario mb-4">

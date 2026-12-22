@@ -937,3 +937,43 @@ model ConfiguracaoMni {
   enderecos        String   @default("{}")
   atualizadoEm     DateTime @updatedAt
 }
+
+/// Assistente de IA de fora (Claude Duet/claude.ai, MUSE da Meta) ligado ao
+/// sistema por um conector MCP (app/api/mcp/[chave]/route.ts).
+model ChaveAssistente {
+  id          String    @id @default(cuid())
+  nome        String
+  /// SHA-256 da chave. A chave em si só aparece uma vez, quando é criada.
+  chaveHash   String    @unique
+  /// Últimos 4 caracteres da chave, para reconhecê-la na lista.
+  final       String
+  /// Além de consultar, pode marcar publicação como lida, cumprir/confirmar prazo, registrar andamento etc.
+  podeAgir    Boolean   @default(false)
+  criadaEm    DateTime  @default(now())
+  ultimoUsoEm DateTime?
+  revogadaEm  DateTime?
+  registros   RegistroAssistente[]
+}
+
+/// O que cada assistente consultou ou fez pelo conector.
+model RegistroAssistente {
+  id         String          @id @default(cuid())
+  chaveId    String
+  chave      ChaveAssistente @relation(fields: [chaveId], references: [id], onDelete: Cascade)
+  ferramenta String
+  /// true quando alterou algo no sistema (não só consulta).
+  acao       Boolean         @default(false)
+  detalhe    String
+  erro       String?
+  criadoEm   DateTime        @default(now())
+
+  @@index([criadoEm])
+}
+
+/// Configuração única (linha id=1) dos assistentes de IA.
+model ConfiguracaoAssistentes {
+  id              Int      @id @default(1)
+  /// Endereço público do sistema (o do Cloudflare Tunnel), ex.: https://escritorio.seudominio.com.br
+  enderecoPublico String?
+  atualizadoEm    DateTime @updatedAt
+}
